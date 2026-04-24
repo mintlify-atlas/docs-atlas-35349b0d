@@ -1,0 +1,316 @@
+---
+title: "Reuse definitions with the AsyncAPI Components Object"
+description: "Learn how the Components Object centralizes schemas, messages, security schemes, traits, and bindings for reuse via $ref throughout your AsyncAPI document."
+---
+
+The **Components Object** is a container for reusable definitions. Anything you place inside it has no effect on the API description unless it is explicitly referenced from outside — through a `$ref` pointer — making it a safe place to build a shared library of schemas, messages, parameters, traits, bindings, and more. This guide explains what `components` can hold, how to reference its contents, and shows the pattern used by the Streetlights Kafka reference implementation.
+
+## What components can hold
+
+The `components` field accepts up to 21 named maps of reusable objects.
+
+| Key | Holds | Description |
+|---|---|---|
+| `schemas` | Schema Objects | JSON Schema definitions for message payloads and headers |
+| `servers` | Server Objects | Reusable server definitions |
+| `channels` | Channel Objects | Reusable channel definitions |
+| `operations` | Operation Objects | Operations that MAY or MAY NOT be implemented |
+| `messages` | Message Objects | Reusable message definitions |
+| `securitySchemes` | Security Scheme Objects | Authentication and authorization mechanisms |
+| `serverVariables` | Server Variable Objects | Reusable server variable definitions |
+| `parameters` | Parameter Objects | Reusable channel address parameter definitions |
+| `correlationIds` | Correlation ID Objects | Reusable correlation ID definitions |
+| `replies` | Operation Reply Objects | Reusable reply definitions for request-reply patterns |
+| `replyAddresses` | Operation Reply Address Objects | Reusable reply address expressions |
+| `operationTraits` | Operation Trait Objects | Shared operation metadata |
+| `messageTraits` | Message Trait Objects | Shared message metadata |
+| `serverBindings` | Server Bindings Objects | Reusable protocol-specific server configuration |
+| `channelBindings` | Channel Bindings Objects | Reusable protocol-specific channel configuration |
+| `operationBindings` | Operation Bindings Objects | Reusable protocol-specific operation configuration |
+| `messageBindings` | Message Bindings Objects | Reusable protocol-specific message configuration |
+| `externalDocs` | External Documentation Objects | Reusable external documentation links |
+| `tags` | Tag Objects | Reusable tag definitions |
+
+<Note>
+All keys within each component map must match the pattern `^[a-zA-Z0-9\.\-_]+$`. Valid examples include `User`, `User_1`, `user-name`, and `my.org.User`.
+</Note>
+
+## The $ref syntax
+
+A **Reference Object** has a single field, `$ref`, whose value is a JSON Reference string. Within the same document, use the `#/` prefix followed by a JSON Pointer path.
+
+```yaml
+# Reference a schema defined in components
+payload:
+  $ref: '#/components/schemas/lightMeasuredPayload'
+
+# Reference a message defined in components
+messages:
+  lightMeasured:
+    $ref: '#/components/messages/lightMeasured'
+
+# Reference a security scheme
+security:
+  - $ref: '#/components/securitySchemes/saslScram'
+
+# Reference an operation trait
+traits:
+  - $ref: '#/components/operationTraits/kafka'
+```
+
+You can also reference external files:
+
+```yaml
+payload:
+  $ref: './schemas/light-measured.yaml'
+```
+
+<Warning>
+When using external `$ref` files, the `schemaFormat` of the referenced resource must match the `schemaFormat` of the referencing schema. This matters especially for non-JSON Schema formats such as Avro.
+</Warning>
+
+## Inline definition vs. using $ref
+
+Without components, every channel, operation, and message repeats its full definition inline. As documents grow, this leads to duplication and inconsistency.
+
+<Tabs>
+  <Tab title="Inline (before)">
+    ```yaml
+    channels:
+      lightingMeasured:
+        address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+        messages:
+          lightMeasured:
+            name: lightMeasured
+            title: Light measured
+            contentType: application/json
+            headers:
+              type: object
+              properties:
+                my-app-header:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+            payload:
+              type: object
+              properties:
+                lumens:
+                  type: integer
+                  minimum: 0
+                sentAt:
+                  type: string
+                  format: date-time
+    ```
+  </Tab>
+  <Tab title="Using $ref (after)">
+    ```yaml
+    channels:
+      lightingMeasured:
+        address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+        messages:
+          lightMeasured:
+            $ref: '#/components/messages/lightMeasured'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+    components:
+      messages:
+        lightMeasured:
+          name: lightMeasured
+          title: Light measured
+          contentType: application/json
+          traits:
+            - $ref: '#/components/messageTraits/commonHeaders'
+          payload:
+            $ref: '#/components/schemas/lightMeasuredPayload'
+      schemas:
+        lightMeasuredPayload:
+          type: object
+          properties:
+            lumens:
+              type: integer
+              minimum: 0
+            sentAt:
+              $ref: '#/components/schemas/sentAt'
+        sentAt:
+          type: string
+          format: date-time
+      messageTraits:
+        commonHeaders:
+          headers:
+            type: object
+            properties:
+              my-app-header:
+                type: integer
+                minimum: 0
+                maximum: 100
+      parameters:
+        streetlightId:
+          description: The ID of the streetlight.
+    ```
+  </Tab>
+</Tabs>
+
+The `$ref` version defines each piece once and reuses it across all channels and operations that need it.
+
+## Full components example — Streetlights Kafka
+
+The Streetlights Kafka API makes extensive use of `components`. The following is the complete `components` section from `streetlights-kafka-asyncapi.yml`.
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: >-
+        Inform about environmental lighting conditions of a particular
+        streetlight.
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    turnOnOff:
+      name: turnOnOff
+      title: Turn on/off
+      summary: Command a particular streetlight to turn the lights on or off.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/turnOnOffPayload'
+    dimLight:
+      name: dimLight
+      title: Dim light
+      summary: Command a particular streetlight to dim the lights.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  schemas:
+    lightMeasuredPayload:
+      type: object
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+          description: Light intensity measured in lumens.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    turnOnOffPayload:
+      type: object
+      properties:
+        command:
+          type: string
+          enum:
+            - 'on'
+            - 'off'
+          description: Whether to turn on or off the light.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    dimLightPayload:
+      type: object
+      properties:
+        percentage:
+          type: integer
+          description: Percentage to which the light should be dimmed to.
+          minimum: 0
+          maximum: 100
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    sentAt:
+      type: string
+      format: date-time
+      description: Date and time when the message was sent.
+  securitySchemes:
+    saslScram:
+      type: scramSha256
+      description: Provide your username and password for SASL/SCRAM authentication
+    certs:
+      type: X509
+      description: Download the certificate files from service provider
+  parameters:
+    streetlightId:
+      description: The ID of the streetlight.
+  messageTraits:
+    commonHeaders:
+      headers:
+        type: object
+        properties:
+          my-app-header:
+            type: integer
+            minimum: 0
+            maximum: 100
+  operationTraits:
+    kafka:
+      bindings:
+        kafka:
+          clientId:
+            type: string
+            enum:
+              - my-app-id
+```
+
+Notice how `sentAt` is defined once in `schemas` and referenced from every payload schema that needs it. The `commonHeaders` message trait is defined once and applied to all three message types. The `kafka` operation trait carries the Kafka binding and is applied to all four operations.
+
+## Traits merge mechanism
+
+When a trait is applied to a message or operation, its properties are merged into the target object using the **JSON Merge Patch** algorithm (RFC 7386). Traits are processed in order. A property on a trait **does not override** the same property already present on the target object.
+
+```yaml
+# Before merging
+description: A longer description.
+traits:
+  - name: UserSignup
+    description: Description from trait.
+  - tags:
+      - name: user
+```
+
+```yaml
+# After merging
+name: UserSignup
+description: A longer description.   # target value wins over trait value
+tags:
+  - name: user                        # added from second trait
+```
+
+<Tip>
+Apply traits that provide defaults or common metadata, then override specifics directly on the target object. The target's own properties always win.
+</Tip>
+
+## Correlation IDs in components
+
+Reusable Correlation ID Objects can be stored in `components/correlationIds` and referenced from message definitions:
+
+```yaml
+components:
+  correlationIds:
+    sentAtCorrelator:
+      description: Data from message payload used as correlation ID
+      location: $message.payload#/sentAt
+  messages:
+    dimLight:
+      name: dimLight
+      correlationId:
+        $ref: '#/components/correlationIds/sentAtCorrelator'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Document structure" href="/guides/document-structure">
+    Understand how components fit into the top-level document.
+  </Card>
+  <Card title="Messages and operations" href="/guides/messages-and-operations">
+    Learn how messages and operation traits work together.
+  </Card>
+  <Card title="Components Object reference" href="/reference/components-object">
+    Complete field-by-field reference for the Components Object.
+  </Card>
+  <Card title="Examples: Kafka" href="/examples/kafka">
+    See the full Streetlights Kafka example with extensive component reuse.
+  </Card>
+</CardGroup>

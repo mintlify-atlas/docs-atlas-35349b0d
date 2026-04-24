@@ -1,0 +1,503 @@
+---
+title: "Kafka AsyncAPI example: the streetlights API walkthrough"
+description: "Walk through the complete Kafka streetlights AsyncAPI document — servers with SASL and mTLS, parameterised channels, operations, and reusable components."
+---
+
+The streetlights Kafka example is the most feature-complete document in the AsyncAPI specification repository. It models a smart city API that lets operators remotely measure ambient light levels and send on/off/dim commands to individual streetlights over a secured Kafka cluster. Reading through it gives you a practical introduction to every major section of an AsyncAPI 3.1.0 document.
+
+## Full example
+
+The complete `streetlights-kafka-asyncapi.yml` file is reproduced below. Each section is explained in the tabs that follow.
+
+```yaml
+asyncapi: 3.1.0
+info:
+  title: Streetlights Kafka API
+  version: 1.0.0
+  description: "The Smartylighting Streetlights API allows you to remotely manage the city lights.\n\n### Check out its awesome features:\n\n* Turn a specific streetlight on/off \U0001F303\n* Dim a specific streetlight \U0001F60E\n* Receive real-time information about environmental lighting conditions \U0001F4C8\n"
+  license:
+    name: Apache 2.0
+    url: 'https://www.apache.org/licenses/LICENSE-2.0'
+defaultContentType: application/json
+servers:
+  scram-connections:
+    host: 'test.mykafkacluster.org:18092'
+    protocol: kafka-secure
+    description: Test broker secured with scramSha256
+    security:
+      - $ref: '#/components/securitySchemes/saslScram'
+    tags:
+      - name: 'env:test-scram'
+        description: >-
+          This environment is meant for running internal tests through
+          scramSha256
+      - name: 'kind:remote'
+        description: This server is a remote server. Not exposed by the application
+      - name: 'visibility:private'
+        description: This resource is private and only available to certain users
+  mtls-connections:
+    host: 'test.mykafkacluster.org:28092'
+    protocol: kafka-secure
+    description: Test broker secured with X509
+    security:
+      - $ref: '#/components/securitySchemes/certs'
+    tags:
+      - name: 'env:test-mtls'
+        description: This environment is meant for running internal tests through mtls
+      - name: 'kind:remote'
+        description: This server is a remote server. Not exposed by the application
+      - name: 'visibility:private'
+        description: This resource is private and only available to certain users
+channels:
+  lightingMeasured:
+    address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+    description: The topic on which measured values may be produced and consumed.
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightTurnOn:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.on'
+    messages:
+      turnOn:
+        $ref: '#/components/messages/turnOnOff'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightTurnOff:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.off'
+    messages:
+      turnOff:
+        $ref: '#/components/messages/turnOnOff'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightsDim:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.dim'
+    messages:
+      dimLight:
+        $ref: '#/components/messages/dimLight'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    summary: >-
+      Inform about environmental lighting conditions of a particular
+      streetlight.
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+  turnOn:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOn'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightTurnOn/messages/turnOn'
+  turnOff:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOff'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightTurnOff/messages/turnOff'
+  dimLight:
+    action: send
+    channel:
+      $ref: '#/channels/lightsDim'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightsDim/messages/dimLight'
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: >-
+        Inform about environmental lighting conditions of a particular
+        streetlight.
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    turnOnOff:
+      name: turnOnOff
+      title: Turn on/off
+      summary: Command a particular streetlight to turn the lights on or off.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/turnOnOffPayload'
+    dimLight:
+      name: dimLight
+      title: Dim light
+      summary: Command a particular streetlight to dim the lights.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  schemas:
+    lightMeasuredPayload:
+      type: object
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+          description: Light intensity measured in lumens.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    turnOnOffPayload:
+      type: object
+      properties:
+        command:
+          type: string
+          enum:
+            - 'on'
+            - 'off'
+          description: Whether to turn on or off the light.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    dimLightPayload:
+      type: object
+      properties:
+        percentage:
+          type: integer
+          description: Percentage to which the light should be dimmed to.
+          minimum: 0
+          maximum: 100
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    sentAt:
+      type: string
+      format: date-time
+      description: Date and time when the message was sent.
+  securitySchemes:
+    saslScram:
+      type: scramSha256
+      description: Provide your username and password for SASL/SCRAM authentication
+    certs:
+      type: X509
+      description: Download the certificate files from service provider
+  parameters:
+    streetlightId:
+      description: The ID of the streetlight.
+  messageTraits:
+    commonHeaders:
+      headers:
+        type: object
+        properties:
+          my-app-header:
+            type: integer
+            minimum: 0
+            maximum: 100
+  operationTraits:
+    kafka:
+      bindings:
+        kafka:
+          clientId:
+            type: string
+            enum:
+              - my-app-id
+```
+
+## Section-by-section walkthrough
+
+<Tabs>
+  <Tab title="Servers">
+    The document defines two server entries, both using the `kafka-secure` protocol but on different ports and with different authentication mechanisms.
+
+    ```yaml
+    servers:
+      scram-connections:
+        host: 'test.mykafkacluster.org:18092'
+        protocol: kafka-secure
+        description: Test broker secured with scramSha256
+        security:
+          - $ref: '#/components/securitySchemes/saslScram'
+        tags:
+          - name: 'env:test-scram'
+            description: >-
+              This environment is meant for running internal tests through
+              scramSha256
+          - name: 'kind:remote'
+            description: This server is a remote server. Not exposed by the application
+          - name: 'visibility:private'
+            description: This resource is private and only available to certain users
+      mtls-connections:
+        host: 'test.mykafkacluster.org:28092'
+        protocol: kafka-secure
+        description: Test broker secured with X509
+        security:
+          - $ref: '#/components/securitySchemes/certs'
+        tags:
+          - name: 'env:test-mtls'
+            description: This environment is meant for running internal tests through mtls
+          - name: 'kind:remote'
+            description: This server is a remote server. Not exposed by the application
+          - name: 'visibility:private'
+            description: This resource is private and only available to certain users
+    ```
+
+    **`scram-connections`** — port 18092, secured with SASL/SCRAM-SHA-256 (`scramSha256`). Clients authenticate with a username and password.
+
+    **`mtls-connections`** — port 28092, secured with mutual TLS (`X509`). Clients authenticate by presenting a certificate signed by the server's certificate authority.
+
+    Tags allow tooling to group or filter servers by environment, visibility, and deployment kind without adding custom fields.
+
+    <Note>
+      Both security schemes (`saslScram` and `certs`) are defined under `components/securitySchemes` and referenced here with `$ref`. This keeps the server definition concise and makes the schemes reusable across multiple servers or documents.
+    </Note>
+  </Tab>
+  <Tab title="Channels">
+    Four channels map to distinct Kafka topics. Every channel address contains the `{streetlightId}` path parameter, making the address dynamic.
+
+    ```yaml
+    channels:
+      lightingMeasured:
+        address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+        messages:
+          lightMeasured:
+            $ref: '#/components/messages/lightMeasured'
+        description: The topic on which measured values may be produced and consumed.
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+      lightTurnOn:
+        address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.on'
+        messages:
+          turnOn:
+            $ref: '#/components/messages/turnOnOff'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+      lightTurnOff:
+        address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.off'
+        messages:
+          turnOff:
+            $ref: '#/components/messages/turnOnOff'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+      lightsDim:
+        address: 'smartylighting.streetlights.1.0.action.{streetlightId}.dim'
+        messages:
+          dimLight:
+            $ref: '#/components/messages/dimLight'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+    ```
+
+    The `{streetlightId}` placeholder follows the [URI Template (RFC 6570)](https://datatracker.ietf.org/doc/html/rfc6570) syntax. At runtime each instance of the API replaces `{streetlightId}` with the actual ID of the physical streetlight it is communicating with.
+
+    The `turnOnOff` message is reused across both `lightTurnOn` and `lightTurnOff` channels because the payload structure (a `command` field set to `"on"` or `"off"`) is identical for both operations.
+  </Tab>
+  <Tab title="Operations">
+    There are four operations — one `receive` and three `send` actions. Every operation references the `kafka` operation trait to apply Kafka-specific bindings without repeating them.
+
+    ```yaml
+    operations:
+      receiveLightMeasurement:
+        action: receive
+        channel:
+          $ref: '#/channels/lightingMeasured'
+        summary: >-
+          Inform about environmental lighting conditions of a particular
+          streetlight.
+        traits:
+          - $ref: '#/components/operationTraits/kafka'
+        messages:
+          - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+      turnOn:
+        action: send
+        channel:
+          $ref: '#/channels/lightTurnOn'
+        traits:
+          - $ref: '#/components/operationTraits/kafka'
+        messages:
+          - $ref: '#/channels/lightTurnOn/messages/turnOn'
+      turnOff:
+        action: send
+        channel:
+          $ref: '#/channels/lightTurnOff'
+        traits:
+          - $ref: '#/components/operationTraits/kafka'
+        messages:
+          - $ref: '#/channels/lightTurnOff/messages/turnOff'
+      dimLight:
+        action: send
+        channel:
+          $ref: '#/channels/lightsDim'
+        traits:
+          - $ref: '#/components/operationTraits/kafka'
+        messages:
+          - $ref: '#/channels/lightsDim/messages/dimLight'
+    ```
+
+    In AsyncAPI 3.1.0, `action` is always expressed from the **application's perspective**:
+
+    - `receive` — the application consumes messages from the channel (it is a subscriber/consumer).
+    - `send` — the application produces messages to the channel (it is a publisher/producer).
+
+    The `kafka` operation trait injects a `bindings.kafka.clientId` constraint — all clients must identify themselves with the string `my-app-id`. Traits keep shared binding configuration in one place.
+  </Tab>
+  <Tab title="Components">
+    The `components` section holds all reusable definitions. The structure mirrors the top-level sections: messages, schemas, security schemes, parameters, message traits, and operation traits.
+
+    ```yaml
+    components:
+      messages:
+        lightMeasured:
+          name: lightMeasured
+          title: Light measured
+          summary: >-
+            Inform about environmental lighting conditions of a particular
+            streetlight.
+          contentType: application/json
+          traits:
+            - $ref: '#/components/messageTraits/commonHeaders'
+          payload:
+            $ref: '#/components/schemas/lightMeasuredPayload'
+        turnOnOff:
+          name: turnOnOff
+          title: Turn on/off
+          summary: Command a particular streetlight to turn the lights on or off.
+          traits:
+            - $ref: '#/components/messageTraits/commonHeaders'
+          payload:
+            $ref: '#/components/schemas/turnOnOffPayload'
+        dimLight:
+          name: dimLight
+          title: Dim light
+          summary: Command a particular streetlight to dim the lights.
+          traits:
+            - $ref: '#/components/messageTraits/commonHeaders'
+          payload:
+            $ref: '#/components/schemas/dimLightPayload'
+      schemas:
+        lightMeasuredPayload:
+          type: object
+          properties:
+            lumens:
+              type: integer
+              minimum: 0
+              description: Light intensity measured in lumens.
+            sentAt:
+              $ref: '#/components/schemas/sentAt'
+        turnOnOffPayload:
+          type: object
+          properties:
+            command:
+              type: string
+              enum:
+                - 'on'
+                - 'off'
+              description: Whether to turn on or off the light.
+            sentAt:
+              $ref: '#/components/schemas/sentAt'
+        dimLightPayload:
+          type: object
+          properties:
+            percentage:
+              type: integer
+              description: Percentage to which the light should be dimmed to.
+              minimum: 0
+              maximum: 100
+            sentAt:
+              $ref: '#/components/schemas/sentAt'
+        sentAt:
+          type: string
+          format: date-time
+          description: Date and time when the message was sent.
+      securitySchemes:
+        saslScram:
+          type: scramSha256
+          description: Provide your username and password for SASL/SCRAM authentication
+        certs:
+          type: X509
+          description: Download the certificate files from service provider
+      parameters:
+        streetlightId:
+          description: The ID of the streetlight.
+      messageTraits:
+        commonHeaders:
+          headers:
+            type: object
+            properties:
+              my-app-header:
+                type: integer
+                minimum: 0
+                maximum: 100
+      operationTraits:
+        kafka:
+          bindings:
+            kafka:
+              clientId:
+                type: string
+                enum:
+                  - my-app-id
+    ```
+
+    Key design decisions in the components section:
+
+    - **`sentAt`** is extracted into its own schema and referenced from every payload. Changing the date-time format in one place updates all three message types.
+    - **`commonHeaders`** is a message trait that injects the `my-app-header` integer header into every message that references it, without duplicating the header definition.
+    - **`kafka` operation trait** carries the Kafka-specific `clientId` binding. All four operations apply it via `traits`, keeping the operations themselves clean.
+  </Tab>
+</Tabs>
+
+## Security configuration
+
+<Note>
+  This example uses two distinct security schemes that cover different authentication models available on Kafka clusters.
+</Note>
+
+**SASL/SCRAM-SHA-256** (`saslScram`) is a challenge-response mechanism. The client proves knowledge of a password without transmitting it in cleartext. It maps to the AsyncAPI `scramSha256` security scheme type.
+
+```yaml
+securitySchemes:
+  saslScram:
+    type: scramSha256
+    description: Provide your username and password for SASL/SCRAM authentication
+```
+
+**Mutual TLS** (`certs`) requires the client to present a certificate during the TLS handshake. Both parties authenticate each other. It maps to the AsyncAPI `X509` security scheme type.
+
+```yaml
+securitySchemes:
+  certs:
+    type: X509
+    description: Download the certificate files from service provider
+```
+
+Each server references exactly one security scheme, so a client connecting to port 18092 must use SCRAM while a client connecting to port 28092 must use certificates. This lets the same API support different client capabilities simultaneously.
+
+For more details on security scheme types, see the [security schemes reference](/reference/security-schemes).
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="MQTT and WebSocket examples" icon="wifi" href="/examples/mqtt-websockets">
+    Compare the Kafka streetlights API with its MQTT counterpart and a WebSocket stream.
+  </Card>
+  <Card title="Security schemes reference" icon="lock" href="/reference/security-schemes">
+    Full list of security scheme types available in AsyncAPI 3.1.0.
+  </Card>
+  <Card title="Channels object reference" icon="arrow-right" href="/reference/channels-object">
+    Channel addresses, parameters, messages, and bindings.
+  </Card>
+  <Card title="Components object reference" icon="puzzle-piece" href="/reference/components-object">
+    How to define and reference reusable components.
+  </Card>
+</CardGroup>

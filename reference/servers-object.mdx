@@ -1,0 +1,285 @@
+---
+title: "Servers Object: AsyncAPI server connection reference"
+description: "Reference for the AsyncAPI Servers Object, Server Object, and Server Variable Object. Covers host, protocol, pathname, variables, security, and bindings."
+---
+
+The Servers Object is a map of [Server Objects](#server-object) that provides connection details for the brokers, message servers, or any other programs the application interacts with. Each entry in the map represents a distinct server environment — such as development, staging, or production — that the application may connect to.
+
+<Note>
+The Servers Object is a **patterned map**. Each key must match the regular expression `^[A-Za-z0-9_\-]+$`. Keys are case-sensitive identifiers used by tooling to reference a specific server.
+</Note>
+
+## Servers Object
+
+### Patterned fields
+
+| Field Pattern | Type | Description |
+|---|:---:|---|
+| `^[A-Za-z0-9_\-]+$` | Server Object \| Reference Object | The definition of a server this application MAY connect to. |
+
+### Servers Object example
+
+<CodeGroup>
+```yaml YAML
+development:
+  host: localhost:5672
+  description: Development AMQP broker.
+  protocol: amqp
+  protocolVersion: 0-9-1
+  tags:
+    - name: 'env:development'
+      description: 'This environment is meant for developers to run their own tests.'
+staging:
+  host: rabbitmq-staging.in.mycompany.com:5672
+  description: RabbitMQ broker for the staging environment.
+  protocol: amqp
+  protocolVersion: 0-9-1
+  tags:
+    - name: 'env:staging'
+      description: 'This environment is a replica of the production environment.'
+production:
+  host: rabbitmq.in.mycompany.com:5672
+  description: RabbitMQ broker for the production environment.
+  protocol: amqp
+  protocolVersion: 0-9-1
+  tags:
+    - name: 'env:production'
+      description: 'This environment is the live environment available for final users.'
+```
+
+```json JSON
+{
+  "development": {
+    "host": "localhost:5672",
+    "description": "Development AMQP broker.",
+    "protocol": "amqp",
+    "protocolVersion": "0-9-1",
+    "tags": [
+      {
+        "name": "env:development",
+        "description": "This environment is meant for developers to run their own tests."
+      }
+    ]
+  },
+  "staging": {
+    "host": "rabbitmq-staging.in.mycompany.com:5672",
+    "description": "RabbitMQ broker for the staging environment.",
+    "protocol": "amqp",
+    "protocolVersion": "0-9-1",
+    "tags": [
+      {
+        "name": "env:staging",
+        "description": "This environment is a replica of the production environment."
+      }
+    ]
+  },
+  "production": {
+    "host": "rabbitmq.in.mycompany.com:5672",
+    "description": "RabbitMQ broker for the production environment.",
+    "protocol": "amqp",
+    "protocolVersion": "0-9-1",
+    "tags": [
+      {
+        "name": "env:production",
+        "description": "This environment is the live environment available for final users."
+      }
+    ]
+  }
+}
+```
+</CodeGroup>
+
+---
+
+## Server Object
+
+An object representing a message broker, a server, or any other kind of computer program capable of sending and/or receiving data. This object is used to capture details such as URIs, protocols, and security configuration. Variable substitution can be used so that some details, for example usernames and passwords, can be injected by code generation tools.
+
+### Fields
+
+<ParamField path="host" type="string" required>
+  The server host name. It MAY include the port. This field supports [Server Variables](#server-variable-object). Variable substitutions will be made when a variable is named in `{`braces`}`.
+</ParamField>
+
+<ParamField path="protocol" type="string" required>
+  The protocol this server supports for connection. Example values include `amqp`, `mqtt`, `kafka`, `kafka-secure`, `http`, `ws`, `stomp`, `nats`, etc.
+</ParamField>
+
+<ParamField path="protocolVersion" type="string">
+  The version of the protocol used for connection. For instance: AMQP `0.9.1`, HTTP `2.0`, Kafka `1.0.0`, etc.
+</ParamField>
+
+<ParamField path="pathname" type="string">
+  The path to a resource in the host. This field supports [Server Variables](#server-variable-object). Variable substitutions will be made when a variable is named in `{`braces`}`.
+</ParamField>
+
+<ParamField path="description" type="string">
+  An optional string describing the server. [CommonMark syntax](https://spec.commonmark.org/) MAY be used for rich text representation.
+</ParamField>
+
+<ParamField path="title" type="string">
+  A human-friendly title for the server.
+</ParamField>
+
+<ParamField path="summary" type="string">
+  A short summary of the server.
+</ParamField>
+
+<ParamField path="variables" type="map[string, Server Variable Object | Reference Object]">
+  A map between a variable name and its value. The value is used for substitution in the server's `host` and `pathname` template.
+
+  <Expandable title="Server Variable Object fields">
+    See [Server Variable Object](#server-variable-object) below.
+  </Expandable>
+</ParamField>
+
+<ParamField path="security" type="array of Security Scheme Object | Reference Object">
+  A declaration of which security schemes can be used with this server. The list of values includes alternative security scheme objects that can be used. Only one of the security scheme objects need to be satisfied to authorize a connection or operation.
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for logical grouping and categorization of servers. Each tag is a Tag Object with a required `name` and optional `description`.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this server.
+</ParamField>
+
+<ParamField path="bindings" type="Server Bindings Object | Reference Object">
+  A map where the keys describe the name of the protocol and the values describe protocol-specific definitions for the server. See the [Bindings guide](/guides/bindings).
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Minimal Server Object example
+
+<CodeGroup>
+```yaml YAML
+host: kafka.in.mycompany.com:9092
+description: Production Kafka broker.
+protocol: kafka
+protocolVersion: '3.2'
+```
+
+```json JSON
+{
+  "host": "kafka.in.mycompany.com:9092",
+  "description": "Production Kafka broker.",
+  "protocol": "kafka",
+  "protocolVersion": "3.2"
+}
+```
+</CodeGroup>
+
+### Server Object with pathname
+
+```yaml
+host: rabbitmq.in.mycompany.com:5672
+pathname: /production
+protocol: amqp
+description: Production RabbitMQ broker (uses the `production` vhost).
+```
+
+### Server Object with security (from Streetlights Kafka API)
+
+```yaml
+scram-connections:
+  host: 'test.mykafkacluster.org:18092'
+  protocol: kafka-secure
+  description: Test broker secured with scramSha256
+  security:
+    - $ref: '#/components/securitySchemes/saslScram'
+  tags:
+    - name: 'env:test-scram'
+      description: >-
+        This environment is meant for running internal tests through
+        scramSha256
+    - name: 'kind:remote'
+      description: This server is a remote server. Not exposed by the application
+    - name: 'visibility:private'
+      description: This resource is private and only available to certain users
+```
+
+---
+
+## Server Variable Object
+
+An object representing a Server Variable for server URL template substitution. Variables are declared in `host` or `pathname` using curly braces — for example, `{env}` or `{port}`.
+
+### Fields
+
+<ParamField path="enum" type="[string]">
+  An enumeration of string values to be used if the substitution options are from a limited set.
+</ParamField>
+
+<ParamField path="default" type="string">
+  The default value to use for substitution, and to send, if an alternate value is not supplied.
+</ParamField>
+
+<ParamField path="description" type="string">
+  An optional description for the server variable. [CommonMark syntax](https://spec.commonmark.org/) MAY be used for rich text representation.
+</ParamField>
+
+<ParamField path="examples" type="[string]">
+  An array of examples of the server variable.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Server Variable Object example
+
+<CodeGroup>
+```yaml YAML
+host: 'rabbitmq.in.mycompany.com:5672'
+pathname: '/{env}'
+protocol: amqp
+description: RabbitMQ broker. Use the `env` variable to point to either `production` or `staging`.
+variables:
+  env:
+    description: Environment to connect to. It can be either `production` or `staging`.
+    enum:
+      - production
+      - staging
+```
+
+```json JSON
+{
+  "host": "rabbitmq.in.mycompany.com:5672",
+  "pathname": "/{env}",
+  "protocol": "amqp",
+  "description": "RabbitMQ broker. Use the `env` variable to point to either `production` or `staging`.",
+  "variables": {
+    "env": {
+      "description": "Environment to connect to. It can be either `production` or `staging`.",
+      "enum": [
+        "production",
+        "staging"
+      ]
+    }
+  }
+}
+```
+</CodeGroup>
+
+---
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="AsyncAPI Object" href="/reference/asyncapi-object">
+    The root document object that contains the Servers Object.
+  </Card>
+  <Card title="Security Schemes" href="/reference/security-schemes">
+    Authentication and authorization scheme definitions.
+  </Card>
+  <Card title="Channels Object" href="/reference/channels-object">
+    Channel definitions that can be scoped to specific servers.
+  </Card>
+  <Card title="Bindings guide" href="/guides/bindings">
+    Protocol-specific binding configuration for servers.
+  </Card>
+</CardGroup>

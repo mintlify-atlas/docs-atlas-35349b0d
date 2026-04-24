@@ -1,0 +1,408 @@
+---
+title: "Modeling request-reply messaging patterns in AsyncAPI"
+description: "Learn how AsyncAPI 3.1.0 models request-reply with the Operation Reply Object, reply address expressions, correlation IDs, and the RPC pattern over AMQP."
+---
+
+Request-reply is a fundamental integration pattern: a sender dispatches a message and expects a correlated response. In synchronous systems such as HTTP this is implicit — the reply travels back on the same connection. In asynchronous messaging, requests and replies flow over separate channels and must be correlated by the applications themselves. AsyncAPI 3.1.0 provides first-class constructs to document exactly how this correlation works.
+
+This page covers three complementary approaches drawn from real example files in the AsyncAPI specification repository:
+
+1. **Kafka request-reply with a dynamic reply address** — using the `reply` field on an operation and a `REPLY_TOPIC` header to tell the server where to send the response.
+2. **Correlation ID Object** — annotating messages with a `correlationId` that points to a field in the header or payload used to match requests and replies.
+3. **RPC-style patterns over AMQP** — a separate client and server document each modelling their half of a remote procedure call.
+
+## Kafka request-reply: Adeo case study
+
+The `adeo-kafka-request-reply-asyncapi.yml` example is a production-derived document from a real company. It models a costing calculation service that receives requests on one Kafka topic and sends results back on a dynamically specified reply topic.
+
+### Channels
+
+```yaml
+channels:
+  costingRequestChannel:
+    address: adeo-{env}-case-study-COSTING-REQUEST-{version}
+    description: >
+      Use this topic to do a Costing Request to Costing product. We use the
+      RecordNameStrategy to infer the messages schema.
+    parameters:
+      env:
+        $ref: '#/components/parameters/Env'
+      version:
+        $ref: '#/components/parameters/Version'
+    bindings:
+      kafka:
+        replicas: 3
+        partitions: 3
+        topicConfiguration:
+          cleanup.policy:
+            - delete
+          retention.ms: 60000000
+    messages:
+      CostingRequest:
+        $ref: '#/components/messages/costingRequestV1'
+  costingResponseChannel:
+    address: null
+    description: >
+      This topic is used to REPLY Costing Requests and is targeted by the
+      REPLY_TOPIC header. You must grant PUBLISH access to our svc-ccr-app
+      service account.
+
+      Topic should follow pattern "adeo-{env}-case-study-COSTING-RESPONSE-{version}"
+    bindings:
+      kafka:
+        x-key.subject.name.strategy:
+          type: string
+          description: >
+            We use the RecordNameStrategy to infer the messages schema.
+        x-value.subject.name.strategy:
+          type: string
+          description: >
+            We use the RecordNameStrategy to infer the messages schema.
+    messages:
+      costingResponse:
+        $ref: '#/components/messages/costingResponse'
+```
+
+Notice that `costingResponseChannel` has `address: null`. The address is intentionally unset because the actual topic name is determined at runtime from the `REPLY_TOPIC` header of each incoming request — a different requester may specify a different reply topic.
+
+### The Operation Reply Object
+
+The `reply` field on the `receiveACostingRequest` operation is the key construct here:
+
+```yaml
+operations:
+  receiveACostingRequest:
+    action: receive
+    channel:
+      $ref: '#/channels/costingRequestChannel'
+    reply:
+      channel:
+        $ref: '#/channels/costingResponseChannel'
+      address:
+        location: $message.header#/REPLY_TOPIC
+    summary: |
+      [COSTING] Request one or more Costing calculation for any product
+    tags:
+      - name: costing
+    bindings:
+      kafka:
+        groupId:
+          type: string
+          description: >
+            The groupId must be prefixed by your svc account.
+        x-value.subject.name.strategy:
+          type: string
+          description: >
+            We use the RecordNameStrategy. Use value.subject.name.strategy=RecordNameStrategy.
+```
+
+The `reply` object has two fields:
+
+- **`channel`** — references the channel definition where the reply will be sent. Here it points to `costingResponseChannel`, whose `address` is `null` because the actual topic is dynamic.
+- **`address.location`** — a [runtime expression](/reference/asyncapi-object) that tells the server where to find the reply address at runtime. `$message.header#/REPLY_TOPIC` means: look in the current message's headers and read the `REPLY_TOPIC` field. The server sends its response to whatever Kafka topic name the requester put in that header.
+
+This is the [Return Address pattern](https://www.enterpriseintegrationpatterns.com/patterns/messaging/ReturnAddress.html) applied to Kafka.
+
+### Correlation ID in the Adeo example
+
+```yaml
+components:
+  correlationIds:
+    costingCorrelationId:
+      description: >
+        This correlation ID is used for message tracing and messages
+        correlation. This correlation ID is generated at runtime based on the
+        REQUEST_ID and sent to the RESPONSE message.
+      location: $message.header#/REQUEST_ID
+  messages:
+    costingRequestV1:
+      name: CostingRequestV1
+      title: Costing Request V1
+      summary: Costing Request V1 inputs.
+      correlationId:
+        $ref: '#/components/correlationIds/costingCorrelationId'
+      headers:
+        type: object
+        required:
+          - REQUESTER_ID
+          - REQUESTER_CODE
+          - REQUEST_ID
+          - REPLY_TOPIC
+        properties:
+          REQUEST_ID:
+            $ref: '#/components/schemas/RequestId'
+          REPLY_TOPIC:
+            $ref: '#/components/schemas/ReplyTopic'
+          REQUESTER_ID:
+            $ref: '#/components/schemas/RequesterId'
+          REQUESTER_CODE:
+            $ref: '#/components/schemas/RequesterCode'
+    costingResponse:
+      name: CostingResponse
+      title: Costing Response
+      correlationId:
+        $ref: '#/components/correlationIds/costingCorrelationId'
+      headers:
+        type: object
+        properties:
+          CALCULATION_ID:
+            $ref: '#/components/schemas/MessageId'
+          CORRELATION_ID:
+            $ref: '#/components/schemas/CorrelationId'
+          REQUEST_TIMESTAMP:
+            type: string
+            format: date-time
+            description: Timestamp of the costing request
+          CALCULATION_TIMESTAMP:
+            type: string
+            format: date-time
+            description: Technical timestamp for the costing calculation
+```
+
+Both the request and the response message reference the same `costingCorrelationId`. The expression `$message.header#/REQUEST_ID` points to the `REQUEST_ID` header field. When the service processes a request, it copies the `REQUEST_ID` into the `CORRELATION_ID` header of the response. The requester matches responses to requests by comparing those values.
+
+<Note>
+  Defining the correlation ID under `components/correlationIds` and referencing it from multiple messages ensures that all parties in the exchange agree on which field carries the correlation value. Tooling can surface this information in generated documentation.
+</Note>
+
+## Correlation ID Object: inline and referenced
+
+The `correlation-id-asyncapi.yml` example demonstrates both ways to attach a correlation ID to a message — directly inline and via a `$ref` to a reusable component.
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: >-
+        Inform about environmental lighting conditions of a particular
+        streetlight.
+      correlationId:
+        location: $message.header#/MQMD/CorrelId
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    dimLight:
+      name: dimLight
+      title: Dim light
+      summary: Command a particular streetlight to dim the lights.
+      correlationId:
+        $ref: '#/components/correlationIds/sentAtCorrelator'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  correlationIds:
+    sentAtCorrelator:
+      description: Data from message payload used as correlation ID
+      location: $message.payload#/sentAt
+```
+
+`lightMeasured` has the correlation ID inline — `$message.header#/MQMD/CorrelId` extracts the value from the `MQMD.CorrelId` path inside the message header. This is the IBM MQ message descriptor correlation field.
+
+`dimLight` uses a `$ref` to the reusable `sentAtCorrelator` component — `$message.payload#/sentAt` extracts the timestamp from the message payload. This shows that a correlation value does not have to live in a header; any addressable location in the message works.
+
+<Tip>
+  Use `components/correlationIds` to name and document your correlation strategy once and reference it from every message that participates in the exchange. This makes the correlation contract visible and prevents inconsistencies across message definitions.
+</Tip>
+
+## RPC pattern: client and server documents
+
+The `rpc-client-asyncapi.yml` and `rpc-server-asyncapi.yml` examples model a Remote Procedure Call (RPC) pattern over AMQP. Unlike the Adeo Kafka example, the two participants are documented in **separate AsyncAPI files** — one for the client perspective and one for the server perspective.
+
+<Tabs>
+  <Tab title="RPC client">
+    The client sends a request to a shared queue and listens for the result on its own exclusive reply queue.
+
+    ```yaml
+    asyncapi: 3.1.0
+    id: 'urn:example:rpcclient'
+    info:
+      title: RPC Client Example
+      version: 1.0.0
+      description: This example demonstrates how to define an RPC client.
+    defaultContentType: application/json
+    servers:
+      production:
+        host: rabbitmq.example.org
+        protocol: amqp
+    channels:
+      queue:
+        address: '{queue}'
+        messages:
+          receiveSumResult:
+            correlationId:
+              location: $message.header#/correlation_id
+            payload:
+              type: object
+              properties:
+                result:
+                  type: number
+                  examples:
+                    - 7
+        parameters:
+          queue: {}
+        bindings:
+          amqp:
+            is: queue
+            queue:
+              exclusive: true
+      rpc_queue:
+        address: rpc_queue
+        messages:
+          requestSum:
+            correlationId:
+              location: $message.header#/correlation_id
+            payload:
+              type: object
+              properties:
+                numbers:
+                  type: array
+                  items:
+                    type: number
+                  examples:
+                    - - 4
+                      - 3
+        bindings:
+          amqp:
+            is: queue
+            queue:
+              durable: false
+    operations:
+      receiveSumResult:
+        action: receive
+        channel:
+          $ref: '#/channels/queue'
+        bindings:
+          amqp:
+            ack: false
+        messages:
+          - $ref: '#/channels/queue/messages/receiveSumResult'
+      requestSum:
+        action: send
+        channel:
+          $ref: '#/channels/rpc_queue'
+        bindings:
+          amqp:
+            ack: true
+        messages:
+          - $ref: '#/channels/rpc_queue/messages/requestSum'
+    ```
+
+    The client's reply queue address is `{queue}` — a parameter that is resolved at runtime (the client generates a unique queue name). The `exclusive: true` AMQP binding means only this client instance can consume from that queue.
+  </Tab>
+  <Tab title="RPC server">
+    The server receives sum requests from the shared `rpc_queue` and sends results back to whatever queue name is in the correlation header.
+
+    ```yaml
+    asyncapi: 3.1.0
+    id: 'urn:example:rpcserver'
+    info:
+      title: RPC Server Example
+      version: 1.0.0
+      description: This example demonstrates how to define an RPC server.
+    defaultContentType: application/json
+    servers:
+      production:
+        host: rabbitmq.example.org
+        protocol: amqp
+    channels:
+      queue:
+        address: '{queue}'
+        messages:
+          sendSumResult:
+            correlationId:
+              location: $message.header#/correlation_id
+            payload:
+              type: object
+              properties:
+                result:
+                  type: number
+                  examples:
+                    - 7
+        parameters:
+          queue: {}
+        bindings:
+          amqp:
+            is: queue
+            queue:
+              exclusive: true
+      rpc_queue:
+        address: rpc_queue
+        messages:
+          sum:
+            correlationId:
+              location: $message.header#/correlation_id
+            payload:
+              type: object
+              properties:
+                numbers:
+                  type: array
+                  items:
+                    type: number
+                  examples:
+                    - - 4
+                      - 3
+        bindings:
+          amqp:
+            is: queue
+            queue:
+              durable: false
+    operations:
+      sendSumResult:
+        action: send
+        channel:
+          $ref: '#/channels/queue'
+        bindings:
+          amqp:
+            ack: true
+        messages:
+          - $ref: '#/channels/queue/messages/sendSumResult'
+      sum:
+        action: receive
+        channel:
+          $ref: '#/channels/rpc_queue'
+        messages:
+          - $ref: '#/channels/rpc_queue/messages/sum'
+    ```
+
+    The server's `queue` channel has `action: send` — the server is the one sending the result back. Its counterpart in the client document has `action: receive`. Both documents share the same channel structure but describe the opposite direction of each operation.
+  </Tab>
+</Tabs>
+
+## Choosing an approach
+
+| Approach | Best for | Key construct |
+|----------|----------|---------------|
+| Operation Reply Object + dynamic address | Kafka, when the reply topic is caller-supplied | `operations[*].reply.address.location` |
+| Correlation ID Object | Any protocol, when you need to trace and match messages | `messages[*].correlationId.location` |
+| Separate client/server documents | RPC or any case where client and server have distinct perspectives | Two AsyncAPI files with complementary operations |
+
+<Warning>
+  The `reply` field on an operation and the `correlationId` field on a message serve different purposes. The `reply` field tells the server **where** to send the response. The `correlationId` field tells both parties **which field** to use to match a response to its request. A robust request-reply implementation typically uses both.
+</Warning>
+
+## The Correlation ID Object
+
+A Correlation ID Object has two fields:
+
+- **`description`** — human-readable explanation of what the correlation ID represents.
+- **`location`** — a runtime expression that identifies the field in the message that carries the correlation value. The expression syntax follows the pattern `$message.header#/<json-pointer>` or `$message.payload#/<json-pointer>`.
+
+For full details, see the [Correlation ID reference](/reference/correlation-id).
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Correlation ID reference" icon="link" href="/reference/correlation-id">
+    Full specification of the Correlation ID Object and runtime expression syntax.
+  </Card>
+  <Card title="Operations object reference" icon="play" href="/reference/operations-object">
+    The Operation Reply Object and reply address configuration.
+  </Card>
+  <Card title="Kafka example" icon="layer-group" href="/examples/kafka">
+    The full Kafka streetlights example with security and channel bindings.
+  </Card>
+  <Card title="Messages and operations guide" icon="envelope" href="/guides/messages-and-operations">
+    Concepts behind messages, operations, and how they relate.
+  </Card>
+</CardGroup>

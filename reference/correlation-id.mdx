@@ -1,0 +1,215 @@
+---
+title: "Correlation ID Object: tracing async messages in AsyncAPI"
+description: "Reference for the AsyncAPI Correlation ID Object, covering the runtime expression syntax for tracing and matching messages in request-reply patterns."
+---
+
+The Correlation ID Object specifies an identifier at design time that can be used for message tracing and correlation at runtime. In request-reply patterns, a correlation ID lets a consumer match a reply to the original request. The ID is extracted from a specific location in the message — either the header or the payload — using a runtime expression that is evaluated when the message is processed.
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+## Fields
+
+<ParamField path="description" type="string">
+  An optional description of the identifier. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="location" type="string" required>
+  A runtime expression that specifies the location of the correlation ID within the message. The expression MUST follow the runtime expression syntax described below.
+</ParamField>
+
+## Runtime expression syntax
+
+A runtime expression allows values to be defined based on information available within the message. This mechanism is used by the Correlation ID Object and the Operation Reply Address Object.
+
+The expression follows this structure:
+
+```text
+expression = ( "$message" "." source )
+source = ( header-reference | payload-reference )
+header-reference = "header" ["#" fragment]
+payload-reference = "payload" ["#" fragment]
+fragment = a JSON Pointer [RFC 6901]
+```
+
+The expression always begins with `$message`, followed by a `.`, followed by either `header` or `payload`. An optional `#` and [JSON Pointer](https://tools.ietf.org/html/rfc6901) fragment then navigates to the specific property within the header map or payload object.
+
+Runtime expressions preserve the type of the referenced value.
+
+### Expression examples
+
+| Source location | Expression | Notes |
+|----------------|------------|-------|
+| Message header property | `$message.header#/MQMD/CorrelId` | Correlation ID is set using the `CorrelId` value from the `MQMD` header. |
+| Message payload property | `$message.payload#/messageId` | Correlation ID is set using the `messageId` value from the message payload. |
+| Message header (simple) | `$message.header#/correlationId` | Common pattern — reads the `correlationId` field from the application headers. |
+| Message payload (timestamp) | `$message.payload#/sentAt` | Uses a `sentAt` timestamp from the payload as a correlator. |
+
+## Correlation ID Object examples
+
+### From the message header
+
+```yaml
+description: Default Correlation ID
+location: $message.header#/correlationId
+```
+
+### From the message payload
+
+```yaml
+description: Data from message payload used as correlation ID
+location: $message.payload#/sentAt
+```
+
+### Inline on a message
+
+Correlation ID can be defined directly on a message:
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: >-
+        Inform about environmental lighting conditions of a particular
+        streetlight.
+      correlationId:
+        location: $message.header#/MQMD/CorrelId
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+```
+
+### Reusable correlation ID via $ref
+
+Define correlation IDs in `components.correlationIds` and reference them from messages:
+
+```yaml
+components:
+  messages:
+    dimLight:
+      name: dimLight
+      title: Dim light
+      summary: Command a particular streetlight to dim the lights.
+      correlationId:
+        $ref: '#/components/correlationIds/sentAtCorrelator'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  correlationIds:
+    sentAtCorrelator:
+      description: Data from message payload used as correlation ID
+      location: $message.payload#/sentAt
+```
+
+## Full correlation-id example
+
+The following is taken from the `correlation-id-asyncapi.yml` example file. It demonstrates two messages — one with an inline correlation ID referencing the header, and one referencing a reusable correlation ID from `components`:
+
+```yaml
+asyncapi: 3.1.0
+info:
+  title: Correlation ID Example
+  version: 1.0.0
+  description: A cut of the Streetlights API to test Correlation ID
+  license:
+    name: Apache 2.0
+    url: 'https://www.apache.org/licenses/LICENSE-2.0'
+defaultContentType: application/json
+channels:
+  lightingMeasured:
+    address: 'smartylighting/streetlights/1/0/event/{streetlightId}/lighting/measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightsDim:
+    address: 'smartylighting/streetlights/1/0/action/{streetlightId}/dim'
+    messages:
+      dimLight:
+        $ref: '#/components/messages/dimLight'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    summary: >-
+      Inform about environmental lighting conditions of a particular
+      streetlight.
+    messages:
+      - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+  dimLight:
+    action: send
+    channel:
+      $ref: '#/channels/lightsDim'
+    messages:
+      - $ref: '#/channels/lightsDim/messages/dimLight'
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      correlationId:
+        location: $message.header#/MQMD/CorrelId
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    dimLight:
+      name: dimLight
+      title: Dim light
+      correlationId:
+        $ref: '#/components/correlationIds/sentAtCorrelator'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  correlationIds:
+    sentAtCorrelator:
+      description: Data from message payload used as correlation ID
+      location: $message.payload#/sentAt
+  schemas:
+    lightMeasuredPayload:
+      type: object
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+          description: Light intensity measured in lumens.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    dimLightPayload:
+      type: object
+      properties:
+        percentage:
+          type: integer
+          description: Percentage to which the light should be dimmed to.
+          minimum: 0
+          maximum: 100
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    sentAt:
+      type: string
+      format: date-time
+      description: Date and time when the message was sent.
+```
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="Message Object" href="/reference/message-object">
+    The `correlationId` field on a message and how to reference correlation IDs.
+  </Card>
+  <Card title="Operations Object" href="/reference/operations-object">
+    Request-reply operations and the Operation Reply Address Object.
+  </Card>
+  <Card title="Components Object" href="/reference/components-object">
+    Storing reusable correlation ID definitions in `components.correlationIds`.
+  </Card>
+  <Card title="Request-reply example" href="/examples/request-reply">
+    A complete example showing correlation IDs in a request-reply pattern.
+  </Card>
+</CardGroup>

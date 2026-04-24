@@ -1,97 +1,82 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "AsyncAPI: the open standard for async API definitions"
+description: "AsyncAPI is the open standard for async, message-driven APIs. Define servers, channels, and messages for Kafka, MQTT, AMQP, WebSockets, and more."
 ---
 
-## Setting up
+AsyncAPI is an open specification for describing asynchronous, message-driven APIs in a machine-readable format. Whether you're working with Kafka topics, MQTT brokers, AMQP queues, or WebSocket connections, AsyncAPI gives you a unified, protocol-agnostic language to document, validate, and generate code from your event-driven architecture.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Understand what AsyncAPI is, why it exists, and how it compares to OpenAPI for synchronous APIs.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Core concepts" icon="lightbulb" href="/concepts">
+    Learn the key building blocks: servers, channels, operations, messages, and bindings.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Write your first AsyncAPI document in minutes with step-by-step guidance and working examples.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Specification reference" icon="code" href="/reference/asyncapi-object">
+    Explore every field and object in the AsyncAPI 3.1.0 specification with detailed descriptions.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Guides
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Document structure" icon="file-lines" href="/guides/document-structure">
+    Learn how an AsyncAPI document is organized and how to structure yours correctly.
+  </Card>
+  <Card title="Servers & channels" icon="server" href="/guides/servers-and-channels">
+    Define your brokers, connection details, and the channels your application uses.
+  </Card>
+  <Card title="Messages & operations" icon="envelope" href="/guides/messages-and-operations">
+    Document what your application sends and receives using operations and message schemas.
+  </Card>
+  <Card title="Security" icon="lock" href="/guides/security">
+    Declare authentication and authorization requirements for your async API.
+  </Card>
+  <Card title="Bindings" icon="plug" href="/guides/bindings">
+    Add protocol-specific configuration for Kafka, AMQP, MQTT, and other transports.
+  </Card>
+  <Card title="Reusable components" icon="puzzle-piece" href="/guides/reusable-components">
+    Use the Components Object to avoid repetition and share definitions across your document.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Examples
 
-## Need inspiration?
+<CardGroup cols={2}>
+  <Card title="Kafka example" icon="layer-group" href="/examples/kafka">
+    A complete AsyncAPI document for a Kafka-based API with SASL and mTLS security.
+  </Card>
+  <Card title="MQTT & WebSockets" icon="wifi" href="/examples/mqtt-websockets">
+    Examples using MQTT for IoT sensor data and WebSockets for real-time streaming.
+  </Card>
+  <Card title="Request/reply" icon="arrow-right-arrow-left" href="/examples/request-reply">
+    Model request-reply patterns over async transports using operation reply objects.
+  </Card>
+  <Card title="All examples" icon="list" href="/examples/overview">
+    Browse the full library of example AsyncAPI documents covering various protocols and patterns.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Why AsyncAPI?
+
+<Steps>
+  <Step title="Describe your async APIs">
+    Write a single YAML or JSON document that captures your servers, channels, message schemas, and security requirements. The spec is human-readable and machine-parseable.
+  </Step>
+  <Step title="Validate and lint">
+    Use AsyncAPI tooling to validate your document against the spec, catch schema mismatches, and enforce consistency across your team.
+  </Step>
+  <Step title="Generate code and docs">
+    The ecosystem includes code generators for multiple languages, documentation renderers, mock servers, and more—all driven from your AsyncAPI document.
+  </Step>
+  <Step title="Collaborate across teams">
+    Share a single source of truth for your event-driven APIs. Producers and consumers can align on channel addresses, message shapes, and protocol details without ad-hoc communication.
+  </Step>
+</Steps>
+
+<Note>
+  The current stable version is **AsyncAPI 3.1.0**. All documentation and examples on this site target version 3.1.0 unless otherwise noted.
+</Note>

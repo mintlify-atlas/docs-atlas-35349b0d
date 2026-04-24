@@ -1,0 +1,273 @@
+---
+title: "Message Object: AsyncAPI payload and header schema"
+description: "Complete reference for the AsyncAPI Message Object, covering payload, headers, correlation IDs, content type, traits, examples, and protocol bindings."
+---
+
+The Message Object describes a message that an application sends or receives over a channel. It defines the structure of both the headers and payload, provides human-readable metadata, and can reference reusable traits to share common definitions across messages. Messages are the fundamental unit of data exchange in an AsyncAPI-described system.
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+## Message Object fields
+
+<ParamField path="headers" type="Multi Format Schema Object | Schema Object | Reference Object">
+  Schema definition of the application headers. The schema MUST be a map of key-value pairs. It **MUST NOT** define the protocol headers. If this is a Schema Object, then the `schemaFormat` will be assumed to be `application/vnd.aai.asyncapi+json;version=asyncapi` where the version matches the AsyncAPI Version String.
+</ParamField>
+
+<ParamField path="payload" type="Multi Format Schema Object | Schema Object | Reference Object">
+  Definition of the message payload. If this is a Schema Object, then the `schemaFormat` will be assumed to be `application/vnd.aai.asyncapi+json;version=asyncapi` where the version matches the AsyncAPI Version String. Use a [Multi Format Schema Object](/reference/schema-object) to reference Avro, Protobuf, or other schema formats.
+</ParamField>
+
+<ParamField path="correlationId" type="Correlation ID Object | Reference Object">
+  Definition of the correlation ID used for message tracing or matching. See the [Correlation ID Object reference](/reference/correlation-id) for full details.
+</ParamField>
+
+<ParamField path="contentType" type="string">
+  The content type to use when encoding/decoding a message's payload. The value MUST be a specific media type, for example `application/json`. When omitted, the value MUST be the one specified on the `defaultContentType` field at the root document level.
+</ParamField>
+
+<ParamField path="name" type="string">
+  A machine-friendly name for the message.
+</ParamField>
+
+<ParamField path="title" type="string">
+  A human-friendly title for the message.
+</ParamField>
+
+<ParamField path="summary" type="string">
+  A short summary of what the message is about.
+</ParamField>
+
+<ParamField path="description" type="string">
+  A verbose explanation of the message. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for logical grouping and categorization of messages. Each item in the list is a Tag Object with a required `name` field, an optional `description`, and an optional `externalDocs` field.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this message. The External Documentation Object requires a `url` field (absolute URL) and accepts an optional `description`.
+</ParamField>
+
+<ParamField path="bindings" type="Message Bindings Object | Reference Object">
+  A map where the keys describe the name of the protocol and the values describe protocol-specific definitions for the message. Supported protocols include `http`, `kafka`, `amqp`, `mqtt`, `ws`, and others. See the [Bindings guide](/guides/bindings) for details.
+</ParamField>
+
+<ParamField path="examples" type="Message Example Object[]">
+  A list of example objects for this message. Each example MUST contain at least `headers` or `payload`.
+
+  <Expandable title="Message Example Object fields">
+    <ParamField path="name" type="string">
+      A machine-friendly name for the example.
+    </ParamField>
+    <ParamField path="summary" type="string">
+      A short summary of what the example is about.
+    </ParamField>
+    <ParamField path="headers" type="Map[string, any]">
+      Example header values. MUST validate against the Message Object's `headers` schema.
+    </ParamField>
+    <ParamField path="payload" type="any">
+      Example payload value. MUST validate against the Message Object's `payload` schema.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="traits" type="Message Trait Object[] | Reference Object[]">
+  A list of traits to apply to the message object. Traits MUST be merged using the [traits merge mechanism](https://www.asyncapi.com/docs/reference/specification/v3.0.0#traitsMergeMechanism) — a property on a trait MUST NOT override the same property defined directly on the message. The resulting object MUST be a valid Message Object.
+</ParamField>
+
+## Message Trait Object
+
+The Message Trait Object describes a trait that MAY be applied to a Message Object. It can contain any property from the Message Object **except** `payload` and `traits`. Use traits to share common definitions — such as headers or content type — across multiple messages.
+
+<ParamField path="headers" type="Multi Format Schema Object | Schema Object | Reference Object">
+  Schema definition of the application headers. Schema MUST be a map of key-value pairs and MUST NOT define protocol headers.
+</ParamField>
+
+<ParamField path="correlationId" type="Correlation ID Object | Reference Object">
+  Definition of the correlation ID used for message tracing or matching.
+</ParamField>
+
+<ParamField path="contentType" type="string">
+  The content type to use when encoding/decoding a message's payload.
+</ParamField>
+
+<ParamField path="name" type="string">
+  A machine-friendly name for the message.
+</ParamField>
+
+<ParamField path="title" type="string">
+  A human-friendly title for the message.
+</ParamField>
+
+<ParamField path="summary" type="string">
+  A short summary of what the message is about.
+</ParamField>
+
+<ParamField path="description" type="string">
+  A verbose explanation of the message. CommonMark syntax can be used for rich text representation.
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for logical grouping and categorization of messages.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this message.
+</ParamField>
+
+<ParamField path="bindings" type="Message Bindings Object | Reference Object">
+  A map of protocol-specific definitions for the message.
+</ParamField>
+
+<ParamField path="examples" type="Message Example Object[]">
+  A list of examples for this message.
+</ParamField>
+
+## Examples
+
+### Basic message with JSON Schema payload
+
+This example is drawn from the AsyncAPI specification:
+
+```yaml
+name: UserSignup
+title: User signup
+summary: Action to sign a user up.
+description: A longer description
+contentType: application/json
+tags:
+  - name: user
+  - name: signup
+  - name: register
+headers:
+  type: object
+  properties:
+    correlationId:
+      description: Correlation ID set by application
+      type: string
+    applicationInstanceId:
+      description: Unique identifier for a given instance of the publishing application
+      type: string
+payload:
+  type: object
+  properties:
+    user:
+      $ref: '#/components/schemas/userCreate'
+    signup:
+      $ref: '#/components/schemas/signup'
+correlationId:
+  description: Default Correlation ID
+  location: $message.header#/correlationId
+traits:
+  - $ref: '#/components/messageTraits/commonHeaders'
+examples:
+  - name: SimpleSignup
+    summary: A simple UserSignup example message
+    headers:
+      correlationId: my-correlation-id
+      applicationInstanceId: myInstanceId
+    payload:
+      user:
+        someUserKey: someUserValue
+      signup:
+        someSignupKey: someSignupValue
+```
+
+### Streetlights Kafka messages
+
+The following messages are taken from the Streetlights Kafka API example. They reference shared traits and schemas defined in `components`:
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: >-
+        Inform about environmental lighting conditions of a particular
+        streetlight.
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    turnOnOff:
+      name: turnOnOff
+      title: Turn on/off
+      summary: Command a particular streetlight to turn the lights on or off.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/turnOnOffPayload'
+    dimLight:
+      name: dimLight
+      title: Dim light
+      summary: Command a particular streetlight to dim the lights.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  messageTraits:
+    commonHeaders:
+      headers:
+        type: object
+        properties:
+          my-app-header:
+            type: integer
+            minimum: 0
+            maximum: 100
+```
+
+### Message with Avro payload
+
+Use the Multi Format Schema Object when the payload uses a non-JSON-Schema format:
+
+```yaml
+name: UserSignup
+title: User signup
+summary: Action to sign a user up.
+description: A longer description
+tags:
+  - name: user
+  - name: signup
+  - name: register
+payload:
+  schemaFormat: 'application/vnd.apache.avro+yaml;version=1.9.0'
+  schema:
+    $ref: './user-create.avsc'
+```
+
+### Message Example Object
+
+```yaml
+name: SimpleSignup
+summary: A simple UserSignup example message
+headers:
+  correlationId: my-correlation-id
+  applicationInstanceId: myInstanceId
+payload:
+  user:
+    someUserKey: someUserValue
+  signup:
+    someSignupKey: someSignupValue
+```
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="Schema Object" href="/reference/schema-object">
+    JSON Schema-based type definitions for message payloads and headers.
+  </Card>
+  <Card title="Correlation ID Object" href="/reference/correlation-id">
+    Runtime expressions for tracing messages across request-reply patterns.
+  </Card>
+  <Card title="Components Object" href="/reference/components-object">
+    Reusable message, schema, and trait definitions.
+  </Card>
+  <Card title="Channels Object" href="/reference/channels-object">
+    Channel definitions that reference the messages defined here.
+  </Card>
+</CardGroup>

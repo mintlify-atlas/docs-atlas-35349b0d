@@ -1,0 +1,310 @@
+---
+title: "Model messages and operations in AsyncAPI 3.1.0 documents"
+description: "Define send/receive operations, model message payloads and headers, apply reusable traits, and use the reply object for request-reply patterns in AsyncAPI."
+---
+
+Operations and messages are the dynamic parts of an AsyncAPI document. An **operation** describes what the application does — either sending a message to a channel or receiving one from it. A **message** describes the data that flows through a channel: its payload schema, headers, content type, and metadata. This guide covers both objects in depth using real examples from the Streetlights Kafka reference implementation.
+
+## Operations
+
+The `operations` field at the root of the document is a map of **Operation Objects**. Each key is an operation identifier. Every operation must be implemented by the application.
+
+### Operation Object fields
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `action` | yes | `"send"` \| `"receive"` | Whether the application sends or receives |
+| `channel` | yes | Reference Object | The channel this operation is performed on |
+| `title` | no | string | Human-friendly title |
+| `summary` | no | string | Short summary |
+| `description` | no | string | CommonMark-formatted description |
+| `security` | no | list | Security schemes that apply to this operation |
+| `tags` | no | Tags Object | Logical grouping tags |
+| `bindings` | no | Operation Bindings Object | Protocol-specific configuration |
+| `traits` | no | list | Operation Trait Objects applied in order |
+| `messages` | no | list of references | Subset of channel messages this operation handles |
+| `reply` | no | Operation Reply Object | Reply definition for request-reply patterns |
+
+<Note>
+Use `action: send` when your application publishes a message to the channel, and `action: receive` when it consumes messages from the channel. The perspective is always that of the application being described.
+</Note>
+
+### Operations from Streetlights Kafka
+
+The Streetlights Kafka example defines four operations. One receives lighting measurements from IoT sensors; the other three send commands to streetlights. Each operation references a channel and uses an operation trait for the Kafka `clientId` binding.
+
+```yaml
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    summary: >-
+      Inform about environmental lighting conditions of a particular
+      streetlight.
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+  turnOn:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOn'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightTurnOn/messages/turnOn'
+  turnOff:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOff'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightTurnOff/messages/turnOff'
+  dimLight:
+    action: send
+    channel:
+      $ref: '#/channels/lightsDim'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightsDim/messages/dimLight'
+```
+
+## Operation Traits
+
+An **Operation Trait Object** holds properties that can be reused across multiple operations. A trait may contain any property from the Operation Object **except** `action`, `channel`, `messages`, and `traits`. Traits are merged into the target operation using the JSON Merge Patch algorithm; a property on a trait does not override the same property already set on the target.
+
+```yaml
+# Trait definition in components
+components:
+  operationTraits:
+    kafka:
+      bindings:
+        kafka:
+          clientId:
+            type: string
+            enum:
+              - my-app-id
+```
+
+Applying this trait to an operation:
+
+```yaml
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+```
+
+After trait merging, the operation effectively gains the `bindings.kafka.clientId` constraint without repeating it in every operation.
+
+## The Message Object
+
+A **Message Object** describes a single type of message that can be sent to or received from a channel. It sits inside a channel's `messages` map or inside `components/messages`.
+
+### Message Object fields
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Machine-friendly name |
+| `title` | string | Human-friendly title |
+| `summary` | string | Short summary |
+| `description` | string | CommonMark-formatted description |
+| `contentType` | string | Media type for encoding/decoding the payload |
+| `headers` | Schema Object \| ref | Application header schema (not protocol headers) |
+| `payload` | Schema Object \| ref | Message payload schema |
+| `correlationId` | Correlation ID Object \| ref | Identifies how to extract the correlation ID |
+| `tags` | Tags Object | Logical grouping tags |
+| `bindings` | Message Bindings Object | Protocol-specific message configuration |
+| `traits` | list | Message Trait Objects applied in order |
+| `examples` | list | Message Example Objects |
+
+### Messages from Streetlights Kafka
+
+The three message types used by the Streetlights API are defined in `components/messages` and referenced from channels using `$ref`.
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: >-
+        Inform about environmental lighting conditions of a particular
+        streetlight.
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    turnOnOff:
+      name: turnOnOff
+      title: Turn on/off
+      summary: Command a particular streetlight to turn the lights on or off.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/turnOnOffPayload'
+    dimLight:
+      name: dimLight
+      title: Dim light
+      summary: Command a particular streetlight to dim the lights.
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+```
+
+The payload schemas define the actual data structure:
+
+```yaml
+  schemas:
+    lightMeasuredPayload:
+      type: object
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+          description: Light intensity measured in lumens.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    turnOnOffPayload:
+      type: object
+      properties:
+        command:
+          type: string
+          enum:
+            - 'on'
+            - 'off'
+          description: Whether to turn on or off the light.
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    dimLightPayload:
+      type: object
+      properties:
+        percentage:
+          type: integer
+          description: Percentage to which the light should be dimmed to.
+          minimum: 0
+          maximum: 100
+        sentAt:
+          $ref: '#/components/schemas/sentAt'
+    sentAt:
+      type: string
+      format: date-time
+      description: Date and time when the message was sent.
+```
+
+## Message Traits
+
+A **Message Trait Object** holds properties that can be reused across multiple messages. It may contain any property from the Message Object **except** `payload` and `traits`. The Streetlights API uses a `commonHeaders` trait to define a shared application header on all three messages:
+
+```yaml
+components:
+  messageTraits:
+    commonHeaders:
+      headers:
+        type: object
+        properties:
+          my-app-header:
+            type: integer
+            minimum: 0
+            maximum: 100
+```
+
+Applying the trait to a message:
+
+```yaml
+messages:
+  lightMeasured:
+    name: lightMeasured
+    contentType: application/json
+    traits:
+      - $ref: '#/components/messageTraits/commonHeaders'
+    payload:
+      $ref: '#/components/schemas/lightMeasuredPayload'
+```
+
+After merging, the message gains the `headers` schema from the trait. The message's own properties take precedence over trait properties if the same field appears in both.
+
+## The Operation Reply Object
+
+When an operation implements a request-reply pattern, the `reply` field describes the response. It specifies a channel for the reply and, optionally, an address expression that tells the application where to send the response.
+
+```yaml
+operations:
+  sendUserSignUp:
+    action: send
+    channel:
+      $ref: '#/channels/userSignup'
+    messages:
+      - $ref: '#/channels/userSignup/messages/userSignedUp'
+    reply:
+      address:
+        location: '$message.header#/replyTo'
+      channel:
+        $ref: '#/channels/userSignupReply'
+      messages:
+        - $ref: '#/channels/userSignupReply/messages/userSignedUpReply'
+```
+
+### Operation Reply Address Object
+
+The `address` inside a reply uses a **runtime expression** to locate the reply address dynamically from the message:
+
+| Expression | Meaning |
+|---|---|
+| `$message.header#/replyTo` | Read the reply address from the message header field `replyTo` |
+| `$message.payload#/messageId` | Read a value from the message payload |
+| `$message.header#/MQMD/CorrelId` | Read a nested header field (e.g., IBM MQ MQMD) |
+
+<Tip>
+Runtime expressions follow the pattern `$message.{source}#{json-pointer}` where `source` is either `header` or `payload` and the JSON Pointer navigates within it.
+</Tip>
+
+## The Correlation ID Object
+
+The `correlationId` field on a message (or a message trait) specifies how to extract an identifier that can be used to trace or match request and response messages. It uses the same runtime expression syntax.
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      correlationId:
+        location: $message.header#/MQMD/CorrelId
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+    dimLight:
+      name: dimLight
+      correlationId:
+        $ref: '#/components/correlationIds/sentAtCorrelator'
+      payload:
+        $ref: '#/components/schemas/dimLightPayload'
+  correlationIds:
+    sentAtCorrelator:
+      description: Data from message payload used as correlation ID
+      location: $message.payload#/sentAt
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Security" href="/guides/security">
+    Protect operations with security schemes.
+  </Card>
+  <Card title="Bindings" href="/guides/bindings">
+    Add protocol-specific configuration to operations and messages.
+  </Card>
+  <Card title="Reusable components" href="/guides/reusable-components">
+    Centralize messages, schemas, and traits in the Components Object.
+  </Card>
+  <Card title="Message Object reference" href="/reference/message-object">
+    Complete field-by-field reference for the Message Object.
+  </Card>
+</CardGroup>

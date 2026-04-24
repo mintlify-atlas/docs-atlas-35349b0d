@@ -1,0 +1,410 @@
+---
+title: "Operations Object: send and receive actions reference"
+description: "Reference for the AsyncAPI Operations Object covering Operation Object, Operation Trait, Operation Reply, and Operation Reply Address object fields."
+---
+
+The Operations Object holds a dictionary of all the operations this application MUST implement. Each operation is keyed by a unique `operationId` and describes a specific `send` or `receive` action on a channel. Operations are the primary mechanism for expressing what your application does — whether it publishes commands, consumes events, or participates in request-reply exchanges.
+
+<Note>
+If you are looking for a place to define operations that MAY or MAY NOT be implemented by the application, consider defining them in [`components/operations`](/reference/components-object) instead of the root Operations Object.
+</Note>
+
+## Operations Object
+
+### Patterned fields
+
+| Field Pattern | Type | Description |
+|---|:---:|---|
+| `{operationId}` | Operation Object \| Reference Object | The operation this application MUST implement. The field name (`operationId`) MUST be a string used to identify the operation in the document where it is defined, and its value is **case-sensitive**. Tools and libraries MAY use the `operationId` to uniquely identify an operation, therefore, it is RECOMMENDED to follow common programming naming conventions. |
+
+### Operations Object example
+
+<CodeGroup>
+```yaml YAML
+onUserSignUp:
+  title: User sign up
+  summary: Action to sign a user up.
+  description: A longer description
+  channel:
+    $ref: '#/channels/userSignup'
+  action: send
+  tags:
+    - name: user
+    - name: signup
+    - name: register
+  bindings:
+    amqp:
+      ack: false
+  traits:
+    - $ref: '#/components/operationTraits/kafka'
+```
+
+```json JSON
+{
+  "onUserSignUp": {
+    "title": "User sign up",
+    "summary": "Action to sign a user up.",
+    "description": "A longer description",
+    "channel": {
+      "$ref": "#/channels/userSignup"
+    },
+    "action": "send",
+    "tags": [
+      { "name": "user" },
+      { "name": "signup" },
+      { "name": "register" }
+    ],
+    "bindings": {
+      "amqp": {
+        "ack": false
+      }
+    },
+    "traits": [
+      { "$ref": "#/components/operationTraits/kafka" }
+    ]
+  }
+}
+```
+</CodeGroup>
+
+---
+
+## Operation Object
+
+Describes a specific operation.
+
+### Fields
+
+<ParamField path="action" type='"send" | "receive"' required>
+  Use `send` when it's expected that the application will send a message to the given `channel`, and `receive` when the application should expect receiving messages from the given `channel`.
+</ParamField>
+
+<ParamField path="channel" type="Reference Object" required>
+  A `$ref` pointer to the definition of the channel in which this operation is performed. If the operation is located in the root Operations Object, it MUST point to a channel definition located in the root Channels Object, and MUST NOT point to a channel definition located in the Components Object or anywhere else.
+
+  <Warning>
+    The `channel` property value MUST be a Reference Object and MUST NOT contain a Channel Object directly. It is RECOMMENDED that parsers dereference this property for a better development experience.
+  </Warning>
+</ParamField>
+
+<ParamField path="title" type="string">
+  A human-friendly title for the operation.
+</ParamField>
+
+<ParamField path="summary" type="string">
+  A short summary of what the operation is about.
+</ParamField>
+
+<ParamField path="description" type="string">
+  A verbose explanation of the operation. [CommonMark syntax](http://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="security" type="array of Security Scheme Object | Reference Object">
+  A declaration of which security schemes are associated with this operation. Only one of the security scheme objects MUST be satisfied to authorize an operation. In cases where Server Security also applies, it MUST also be satisfied.
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for logical grouping and categorization of operations. Each tag is a Tag Object with a required `name` and optional `description`.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this operation.
+</ParamField>
+
+<ParamField path="bindings" type="Operation Bindings Object | Reference Object">
+  A map where the keys describe the name of the protocol and the values describe protocol-specific definitions for the operation. See the [Bindings guide](/guides/bindings).
+</ParamField>
+
+<ParamField path="traits" type="array of Operation Trait Object | Reference Object">
+  A list of traits to apply to the operation object. Traits MUST be merged using the traits merge mechanism. The resulting object MUST be a valid Operation Object.
+</ParamField>
+
+<ParamField path="messages" type="array of Reference Objects">
+  A list of `$ref` pointers pointing to the supported Message Objects that can be processed by this operation. It MUST contain a subset of the messages defined in the channel referenced in this operation. **Every message processed by this operation MUST be valid against one, and only one, of the message objects referenced in this list.**
+
+  Excluding this property implies that all messages from the channel will be included. Explicitly set `messages` to `[]` if this operation should contain no messages.
+
+  <Warning>
+    The `messages` property value MUST be a list of Reference Objects and MUST NOT contain Message Objects directly.
+  </Warning>
+</ParamField>
+
+<ParamField path="reply" type="Operation Reply Object | Reference Object">
+  The definition of the reply in a request-reply operation. See [Operation Reply Object](#operation-reply-object) below.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Complete Operation Object example
+
+<CodeGroup>
+```yaml YAML
+title: User sign up
+summary: Action to sign a user up.
+description: A longer description
+channel:
+  $ref: '#/channels/userSignup'
+action: send
+security:
+  - type: oauth2
+    description: The oauth security descriptions
+    flows:
+      clientCredentials:
+        tokenUrl: 'https://example.com/api/oauth/dialog'
+        availableScopes:
+          'subscribe:auth_revocations': Scope required for authorization revocation topic
+    scopes:
+      - 'subscribe:auth_revocations'
+tags:
+  - name: user
+  - name: signup
+  - name: register
+bindings:
+  amqp:
+    ack: false
+traits:
+  - $ref: '#/components/operationTraits/kafka'
+messages:
+  - $ref: '#/channels/userSignup/messages/userSignedUp'
+reply:
+  address:
+    location: '$message.header#/replyTo'
+  channel:
+    $ref: '#/channels/userSignupReply'
+  messages:
+    - $ref: '#/channels/userSignupReply/messages/userSignedUpReply'
+```
+
+```json JSON
+{
+  "title": "User sign up",
+  "summary": "Action to sign a user up.",
+  "description": "A longer description",
+  "channel": {
+    "$ref": "#/channels/userSignup"
+  },
+  "action": "send",
+  "tags": [
+    { "name": "user" },
+    { "name": "signup" },
+    { "name": "register" }
+  ],
+  "bindings": {
+    "amqp": {
+      "ack": false
+    }
+  },
+  "traits": [
+    { "$ref": "#/components/operationTraits/kafka" }
+  ],
+  "messages": [
+    { "$ref": "#/channels/userSignup/messages/userSignedUp" }
+  ],
+  "reply": {
+    "address": {
+      "location": "$message.header#/replyTo"
+    },
+    "channel": {
+      "$ref": "#/channels/userSignupReply"
+    },
+    "messages": [
+      { "$ref": "#/channels/userSignupReply/messages/userSignedUpReply" }
+    ]
+  }
+}
+```
+</CodeGroup>
+
+### Operations from the Streetlights Kafka API
+
+```yaml
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    summary: >-
+      Inform about environmental lighting conditions of a particular
+      streetlight.
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+  turnOn:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOn'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightTurnOn/messages/turnOn'
+  turnOff:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOff'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightTurnOff/messages/turnOff'
+  dimLight:
+    action: send
+    channel:
+      $ref: '#/channels/lightsDim'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightsDim/messages/dimLight'
+```
+
+---
+
+## Operation Trait Object
+
+Describes a trait that MAY be applied to an Operation Object. This object MAY contain any property from the Operation Object, **except** the `action`, `channel`, `messages`, and `traits` properties.
+
+Traits are useful for sharing common operation properties — such as bindings or security — across multiple operations without repetition.
+
+### Fields
+
+<ParamField path="title" type="string">
+  A human-friendly title for the operation.
+</ParamField>
+
+<ParamField path="summary" type="string">
+  A short summary of what the operation is about.
+</ParamField>
+
+<ParamField path="description" type="string">
+  A verbose explanation of the operation. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="security" type="array of Security Scheme Object | Reference Object">
+  A declaration of which security schemes are associated with this operation. Only one of the security scheme objects MUST be satisfied to authorize an operation. In cases where Server Security also applies, it MUST also be satisfied.
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for logical grouping and categorization of operations.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this operation.
+</ParamField>
+
+<ParamField path="bindings" type="Operation Bindings Object | Reference Object">
+  A map where the keys describe the name of the protocol and the values describe protocol-specific definitions for the operation.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Operation Trait Object example
+
+The Streetlights Kafka API uses a shared `kafka` trait to attach Kafka-specific client ID bindings to all operations:
+
+```yaml
+# In components/operationTraits:
+kafka:
+  bindings:
+    kafka:
+      clientId:
+        type: string
+        enum:
+          - my-app-id
+
+# Referenced in each operation:
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+```
+
+---
+
+## Operation Reply Object
+
+Describes the reply part that MAY be applied to an Operation Object. If an operation implements the request/reply pattern, the reply object represents the response message.
+
+### Fields
+
+<ParamField path="address" type="Operation Reply Address Object | Reference Object">
+  Definition of the address that implementations MUST use for the reply. See [Operation Reply Address Object](#operation-reply-address-object) below.
+</ParamField>
+
+<ParamField path="channel" type="Reference Object">
+  A `$ref` pointer to the definition of the channel in which this operation is performed. When `address` is specified, the `address` property of the channel referenced by this property MUST be either `null` or not defined. If the operation reply is located inside a root Operation Object, it MUST point to a channel definition located in the root Channels Object.
+</ParamField>
+
+<ParamField path="messages" type="array of Reference Objects">
+  A list of `$ref` pointers pointing to the supported Message Objects that can be processed by this operation as reply. It MUST contain a subset of the messages defined in the channel referenced in this operation reply. **Every message processed by this operation MUST be valid against one, and only one, of the message objects referenced in this list.**
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+---
+
+## Operation Reply Address Object
+
+An object that specifies where an operation has to send the reply. For specifying and computing the location of a reply address, a runtime expression is used.
+
+### Fields
+
+<ParamField path="location" type="string" required>
+  A runtime expression that specifies the location of the reply address. For example: `$message.header#/replyTo`.
+</ParamField>
+
+<ParamField path="description" type="string">
+  An optional description of the address. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Operation Reply Address Object example
+
+<CodeGroup>
+```yaml YAML
+description: Consumer Inbox
+location: $message.header#/replyTo
+```
+
+```json JSON
+{
+  "description": "Consumer inbox",
+  "location": "$message.header#/replyTo"
+}
+```
+</CodeGroup>
+
+---
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="Channels Object" href="/reference/channels-object">
+    Channel definitions that operations reference via `$ref`.
+  </Card>
+  <Card title="Message Object" href="/reference/message-object">
+    Full reference for Message Objects used within operations.
+  </Card>
+  <Card title="Components Object" href="/reference/components-object">
+    Reusable operation traits and operation definitions.
+  </Card>
+  <Card title="Messages and Operations guide" href="/guides/messages-and-operations">
+    Conceptual guide to defining messages and operations.
+  </Card>
+  <Card title="Request-Reply example" href="/examples/request-reply">
+    A complete example of the request-reply pattern.
+  </Card>
+  <Card title="Bindings guide" href="/guides/bindings">
+    Protocol-specific binding configuration for operations.
+  </Card>
+</CardGroup>

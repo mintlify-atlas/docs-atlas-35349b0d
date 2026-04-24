@@ -1,0 +1,231 @@
+---
+title: "Protocol bindings in AsyncAPI: Kafka, MQTT, AMQP, and more"
+description: "Understand how AsyncAPI bindings attach protocol-specific configuration to servers, channels, operations, and messages for Kafka, MQTT, AMQP, and more."
+---
+
+AsyncAPI is protocol-agnostic by design: its core objects describe _what_ your application does without tying the description to any particular wire protocol. Bindings fill the gap. A binding is a map of protocol-specific configuration attached to a server, channel, operation, or message. This guide explains what bindings are, where they appear, and shows real examples from the Streetlights reference implementations.
+
+## What bindings are
+
+The specification defines a **binding** as "a mechanism to define protocol-specific information." Bindings MUST contain only protocol-specific information and nothing that is already expressible through the generic AsyncAPI objects.
+
+Every binding lives under a key that names the protocol — `kafka`, `mqtt`, `amqp`, `ws`, `http`, `nats`, and so on. A document can carry bindings for multiple protocols simultaneously, which is useful when an application bridges protocols.
+
+```yaml
+bindings:
+  kafka:
+    clientId:
+      type: string
+      enum:
+        - my-app-id
+```
+
+## The four binding locations
+
+Bindings can appear at four levels of the document. Each level has its own bindings object.
+
+| Binding Object | Location | Purpose |
+|---|---|---|
+| Server Bindings Object | `servers.<id>.bindings` | Protocol-specific server configuration |
+| Channel Bindings Object | `channels.<id>.bindings` | Protocol-specific channel/topic configuration |
+| Operation Bindings Object | `operations.<id>.bindings` | Protocol-specific operation configuration |
+| Message Bindings Object | `components.messages.<id>.bindings` or inline | Protocol-specific message configuration |
+
+<Note>
+Binding objects can also be defined in `components` under `serverBindings`, `channelBindings`, `operationBindings`, and `messageBindings`, then referenced with `$ref` from the places that need them.
+</Note>
+
+## Kafka operation binding — Streetlights Kafka
+
+The Streetlights Kafka API uses an operation trait to apply a Kafka-specific `clientId` constraint to every operation. The binding specifies that the Kafka client identifier must be the string `my-app-id`.
+
+```yaml
+components:
+  operationTraits:
+    kafka:
+      bindings:
+        kafka:
+          clientId:
+            type: string
+            enum:
+              - my-app-id
+```
+
+This trait is then applied to each operation:
+
+```yaml
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+  turnOn:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOn'
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+```
+
+After trait merging, each operation gains the `bindings.kafka.clientId` constraint without repeating it inline.
+
+## MQTT operation binding — Streetlights MQTT
+
+The Streetlights MQTT API defines an operation trait that sets the MQTT Quality of Service (QoS) level to `1` (at-least-once delivery) for all operations.
+
+```yaml
+components:
+  operationTraits:
+    mqtt:
+      bindings:
+        mqtt:
+          qos: 1
+```
+
+Applied to operations:
+
+```yaml
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    traits:
+      - $ref: '#/components/operationTraits/mqtt'
+  turnOn:
+    action: send
+    channel:
+      $ref: '#/channels/lightTurnOn'
+    traits:
+      - $ref: '#/components/operationTraits/mqtt'
+```
+
+## Channel binding example — AMQP
+
+An AMQP channel binding can declare whether the channel is an exchange or a queue, and configure exchange or queue properties:
+
+```yaml
+channels:
+  user:
+    address: 'users.{userId}'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          exclusive: true
+```
+
+## Supported protocols
+
+The following protocols have binding definitions maintained in the AsyncAPI bindings repository. Bindings are available for all four levels (server, channel, operation, message) unless noted otherwise.
+
+<AccordionGroup>
+  <Accordion title="AMQP 0-9-1 (amqp)">
+    Covers exchanges, queues, routing keys, delivery modes, and acknowledgment settings. Commonly used with RabbitMQ.
+  </Accordion>
+  <Accordion title="AMQP 1.0 (amqp1)">
+    Covers AMQP 1.0 specific link and message settings.
+  </Accordion>
+  <Accordion title="HTTP (http)">
+    Covers HTTP method, query parameters, status codes, and headers for HTTP-based messaging.
+  </Accordion>
+  <Accordion title="Kafka (kafka)">
+    Covers `clientId`, `groupId`, `topic` settings, and message key schemas for Apache Kafka.
+  </Accordion>
+  <Accordion title="MQTT (mqtt)">
+    Covers QoS level, retain flag, and last will message for MQTT 3.x.
+  </Accordion>
+  <Accordion title="MQTT 5 (mqtt5)">
+    Covers MQTT 5 session expiry, topic alias, and message expiry settings.
+  </Accordion>
+  <Accordion title="WebSockets (ws)">
+    Covers the HTTP handshake headers and query parameters for WebSocket upgrades.
+  </Accordion>
+  <Accordion title="NATS (nats)">
+    Covers queue group names for NATS subject subscriptions.
+  </Accordion>
+  <Accordion title="Google Cloud Pub/Sub (googlepubsub)">
+    Covers message ordering, schema, and delivery settings for GCP Pub/Sub.
+  </Accordion>
+  <Accordion title="IBM MQ (ibmmq)">
+    Covers destination, message type, and IBM MQ-specific options.
+  </Accordion>
+  <Accordion title="SNS (sns)">
+    Covers SNS topic ARN, subscription, and delivery policy settings.
+  </Accordion>
+  <Accordion title="SQS (sqs)">
+    Covers SQS queue name, FIFO settings, and message group IDs.
+  </Accordion>
+  <Accordion title="Solace (solace)">
+    Covers Solace queue and topic endpoint settings.
+  </Accordion>
+  <Accordion title="Redis (redis)">
+    Protocol-specific settings for Redis channels and messages.
+  </Accordion>
+  <Accordion title="Pulsar (pulsar)">
+    Covers Pulsar namespace, persistence, and geo-replication settings.
+  </Accordion>
+  <Accordion title="Anypoint MQ (anypointmq)">
+    Covers destination name and type for MuleSoft Anypoint MQ.
+  </Accordion>
+  <Accordion title="Mercure (mercure)">
+    Protocol-specific settings for the Mercure hub protocol.
+  </Accordion>
+  <Accordion title="STOMP (stomp)">
+    Protocol-specific settings for the STOMP protocol.
+  </Accordion>
+  <Accordion title="JMS (jms)">
+    Protocol-specific settings for Java Message Service.
+  </Accordion>
+  <Accordion title="ROS 2 (ros2)">
+    Protocol-specific settings for Robot Operating System 2.
+  </Accordion>
+</AccordionGroup>
+
+## Centralizing bindings in components
+
+When the same binding configuration applies to many operations, channels, or messages, define it once in `components` and reference it with `$ref`. The Streetlights examples demonstrate this pattern through operation traits.
+
+```yaml
+# Define in components
+components:
+  operationBindings:
+    kafkaBinding:
+      kafka:
+        clientId:
+          type: string
+          enum:
+            - my-app-id
+
+# Reference from an operation
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    bindings:
+      $ref: '#/components/operationBindings/kafkaBinding'
+```
+
+<Tip>
+Using traits to carry bindings (as the Streetlights examples do) is a common pattern when you want to share both bindings and other operation metadata in a single reusable object.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Servers and channels" href="/guides/servers-and-channels">
+    Learn where server and channel bindings attach.
+  </Card>
+  <Card title="Reusable components" href="/guides/reusable-components">
+    Store bindings in the Components Object for reuse.
+  </Card>
+  <Card title="Examples: Kafka" href="/examples/kafka">
+    See the full Streetlights Kafka example with operation bindings.
+  </Card>
+  <Card title="Examples: MQTT and WebSockets" href="/examples/mqtt-websockets">
+    See MQTT bindings in the Streetlights MQTT example.
+  </Card>
+</CardGroup>

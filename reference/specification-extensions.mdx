@@ -1,0 +1,144 @@
+---
+title: "Specification extensions (x- fields) in AsyncAPI documents"
+description: "Reference for AsyncAPI specification extensions: the x- prefix pattern, where extensions can be applied, and practical examples for tooling metadata."
+---
+
+Specification extensions let you attach custom metadata to any AsyncAPI object that supports them. They follow a simple naming convention: any field whose name matches `^x-[\w\d\.\x2d_]+$` is an extension. The `x-` prefix signals to parsers and validators that the field is non-standard, so it is preserved but not interpreted as part of the core specification. Extensions can hold any valid JSON value — null, a primitive, an array, or an object.
+
+<Note>
+Extensions may or may not be supported by any given tool. Tools built on top of the AsyncAPI ecosystem can choose to read, process, or ignore any extension. Open-source tools can be extended to support custom fields as needed.
+</Note>
+
+## Field pattern
+
+| Field pattern | Type | Description |
+|---------------|------|-------------|
+| `^x-[\w\d\.\x2d_]+$` | Any | Extends the AsyncAPI schema. The field name MUST begin with `x-`, for example `x-internal-id`. The value can be `null`, a primitive, an array, or an object — any valid JSON format value. |
+
+## Where extensions can be applied
+
+Specification extensions can be added to most AsyncAPI objects. The specification explicitly notes that the following objects MAY be extended:
+
+- AsyncAPI Object
+- Info Object
+- Server Object
+- Channel Object
+- Operation Object
+- Message Object
+- Schema Object
+- Security Scheme Object
+- Components Object
+- Tag Object
+- External Documentation Object
+- Correlation ID Object
+- OAuth Flows Object
+- OAuth Flow Object
+- Operation Trait Object
+- Message Trait Object
+- Server Bindings Object
+- Channel Bindings Object
+- Operation Bindings Object
+- Message Bindings Object
+- Multi Format Schema Object
+
+<Warning>
+Reference Objects (`$ref`) cannot be extended with additional properties. Any properties added to a Reference Object SHALL be ignored.
+</Warning>
+
+## Practical examples
+
+### Internal tracking identifier
+
+Attach an internal identifier to a message for use by internal tooling, without exposing it as part of the public API contract:
+
+```yaml
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      x-internal-id: MSG-0042
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+```
+
+### Audience access control hint
+
+Signal to API gateway tooling or documentation generators which consumers are permitted to access a channel:
+
+```yaml
+channels:
+  lightingMeasured:
+    address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+    x-audience: internal
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+```
+
+### Custom tooling metadata on a server
+
+Store code-generation or deployment metadata alongside the server definition:
+
+```yaml
+servers:
+  production:
+    host: 'broker.example.com:9092'
+    protocol: kafka
+    x-cluster-id: prod-us-east-1
+    x-managed-by: platform-team
+```
+
+### Null value extension
+
+Extensions can hold a `null` value when you want to mark a field as intentionally absent:
+
+```yaml
+info:
+  title: My Async API
+  version: 1.0.0
+  x-roadmap: null
+```
+
+### Object value extension
+
+Extensions can carry structured data, for example CI/CD pipeline metadata:
+
+```yaml
+info:
+  title: Streetlights Kafka API
+  version: 1.0.0
+  x-deployment:
+    environment: production
+    region: us-east-1
+    team: platform
+    reviewers:
+      - alice
+      - bob
+```
+
+## Tool support
+
+The AsyncAPI ecosystem includes a broad range of open-source tools — parsers, code generators, documentation generators, and linters — each of which can choose to consume or ignore any `x-` extension. When building internal tooling, you can read extension values from the parsed AsyncAPI document and act on them in your pipeline. When using open-source tools, check the tool's documentation to learn which extensions it supports.
+
+<Tip>
+If you maintain an open-source AsyncAPI tool, consider documenting the extensions your tool supports. This makes integrations predictable for users.
+</Tip>
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="AsyncAPI Object" href="/reference/asyncapi-object">
+    Root document where top-level extensions can be added.
+  </Card>
+  <Card title="Message Object" href="/reference/message-object">
+    Message-level extensions for custom metadata.
+  </Card>
+  <Card title="Schema Object" href="/reference/schema-object">
+    Schema-level extensions for additional type metadata.
+  </Card>
+  <Card title="Security Scheme Object" href="/reference/security-schemes">
+    Security extensions for custom auth metadata.
+  </Card>
+</CardGroup>

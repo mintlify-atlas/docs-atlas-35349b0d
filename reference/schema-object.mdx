@@ -1,0 +1,287 @@
+---
+title: "Schema Object: payload data type definitions in AsyncAPI"
+description: "Reference for the AsyncAPI Schema Object and Multi Format Schema Object: JSON Schema fields, data type formats, and Avro or Protobuf schema support."
+---
+
+The Schema Object defines the structure of input and output data types in AsyncAPI. It is a superset of [JSON Schema Draft 07](https://json-schema.org/specification-links.html#draft-7), meaning every JSON Schema keyword is available and behaves exactly as defined by the specification. AsyncAPI extends JSON Schema with a small set of additional vocabulary fields for documentation purposes, and provides the Multi Format Schema Object to support non-JSON-Schema formats such as Avro, Protobuf, and RAML.
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+## Multi Format Schema Object
+
+The Multi Format Schema Object represents a schema definition that supports multiple schema formats. Use it when the payload or headers use a format other than the default AsyncAPI/JSON Schema. When `schemaFormat` is omitted from a Multi Format Schema Object, it defaults to `application/vnd.aai.asyncapi+json;version=<asyncapi>`, making it equivalent to a plain Schema Object.
+
+<ParamField path="schemaFormat" type="string" required>
+  A string containing the name of the schema format. If omitted, defaults to `application/vnd.aai.asyncapi+json;version=<asyncapi>`. When using Reference Objects within the schema, the `schemaFormat` of the referenced resource MUST match the `schemaFormat` of the schema containing the reference.
+</ParamField>
+
+<ParamField path="schema" type="any" required>
+  The schema definition itself. It MUST match the format declared in `schemaFormat`, including encoding type. Avro schemas should be inlined as YAML or JSON objects. Non-JSON-based schemas (such as Protobuf or XSD) MUST be inlined as strings.
+</ParamField>
+
+### Supported schema formats
+
+The following formats are required to be supported by all implementations:
+
+| Name | Allowed values |
+|------|----------------|
+| AsyncAPI 3.1.0 Schema Object | `application/vnd.aai.asyncapi;version=3.1.0`, `application/vnd.aai.asyncapi+json;version=3.1.0`, `application/vnd.aai.asyncapi+yaml;version=3.1.0` |
+| JSON Schema Draft 07 | `application/schema+json;version=draft-07`, `application/schema+yaml;version=draft-07` |
+
+The following formats are recommended to be supported:
+
+| Name | Allowed values |
+|------|----------------|
+| Avro 1.9.0 | `application/vnd.apache.avro;version=1.9.0`, `application/vnd.apache.avro+json;version=1.9.0`, `application/vnd.apache.avro+yaml;version=1.9.0` |
+| OpenAPI 3.0.0 Schema Object | `application/vnd.oai.openapi;version=3.0.0`, `application/vnd.oai.openapi+json;version=3.0.0`, `application/vnd.oai.openapi+yaml;version=3.0.0` |
+| RAML 1.0 data type | `application/raml+yaml;version=1.0` |
+| Protocol Buffers | `application/vnd.google.protobuf;version=2`, `application/vnd.google.protobuf;version=3` |
+
+## Schema Object fields
+
+The AsyncAPI Schema Object is a JSON Schema vocabulary that extends JSON Schema Core and Validation vocabularies. All standard JSON Schema keywords are available, including:
+
+`title`, `type`, `required`, `multipleOf`, `maximum`, `exclusiveMaximum`, `minimum`, `exclusiveMinimum`, `maxLength`, `minLength`, `pattern`, `maxItems`, `minItems`, `uniqueItems`, `maxProperties`, `minProperties`, `enum`, `const`, `examples`, `if` / `then` / `else`, `readOnly`, `writeOnly`, `properties`, `patternProperties`, `additionalProperties`, `additionalItems`, `items`, `propertyNames`, `contains`, `allOf`, `oneOf`, `anyOf`, `not`.
+
+The following fields from JSON Schema have adjusted definitions in AsyncAPI:
+
+<ParamField path="description" type="string">
+  A description of the schema. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="format" type="string">
+  Modifies the `type` to provide more precise data type information. See [Data Type Formats](#data-type-formats) below. The `format` field is open-valued and may contain any string for documentation purposes — tools that do not recognize a specific format MAY default back to the `type` alone.
+</ParamField>
+
+<ParamField path="default" type="any">
+  Specifies that a property has a predefined value when no other value is present. Unlike JSON Schema, the value MUST conform to the defined `type` for the Schema Object at the same level.
+</ParamField>
+
+The following fields are AsyncAPI-specific vocabulary extensions, not present in JSON Schema:
+
+<ParamField path="discriminator" type="string">
+  Adds support for polymorphism. The discriminator is the schema property name used to differentiate between schemas that inherit from this schema. The property name used MUST be defined in this schema and MUST be listed in the `required` property. When used, the value MUST be the name of this schema or any schema that inherits it.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this schema.
+</ParamField>
+
+<ParamField path="deprecated" type="boolean" default="false">
+  Specifies that a schema is deprecated and SHOULD be transitioned out of usage.
+</ParamField>
+
+## Data Type Formats
+
+Primitives have an optional modifier property: `format`. AsyncAPI defines the following formats. The `format` property is an open `string`-valued property and can hold any value to support documentation needs — formats like `"email"` and `"uuid"` are valid even though they are not defined in this table.
+
+| Common name | `type` | `format` | Notes |
+|-------------|--------|----------|-------|
+| integer | `integer` | `int32` | Signed 32 bits |
+| long | `integer` | `int64` | Signed 64 bits |
+| float | `number` | `float` | |
+| double | `number` | `double` | |
+| string | `string` | | |
+| byte | `string` | `byte` | Base64 encoded characters |
+| binary | `string` | `binary` | Any sequence of octets |
+| boolean | `boolean` | | |
+| date | `string` | `date` | As defined by `full-date` — RFC3339 |
+| dateTime | `string` | `date-time` | As defined by `date-time` — RFC3339 |
+
+## Examples
+
+### Primitive schema
+
+```yaml
+type: string
+format: email
+```
+
+### Simple object model
+
+```yaml
+type: object
+required:
+  - name
+properties:
+  name:
+    type: string
+  address:
+    $ref: '#/components/schemas/Address'
+  age:
+    type: integer
+    format: int32
+    minimum: 0
+```
+
+### Model with examples
+
+```yaml
+type: object
+properties:
+  id:
+    type: integer
+    format: int64
+  name:
+    type: string
+required:
+  - name
+examples:
+  - name: Puma
+    id: 1
+```
+
+### Streetlights payload schemas
+
+These schemas are taken directly from the Streetlights Kafka API example:
+
+```yaml
+schemas:
+  lightMeasuredPayload:
+    type: object
+    properties:
+      lumens:
+        type: integer
+        minimum: 0
+        description: Light intensity measured in lumens.
+      sentAt:
+        $ref: '#/components/schemas/sentAt'
+  turnOnOffPayload:
+    type: object
+    properties:
+      command:
+        type: string
+        enum:
+          - 'on'
+          - 'off'
+        description: Whether to turn on or off the light.
+      sentAt:
+        $ref: '#/components/schemas/sentAt'
+  dimLightPayload:
+    type: object
+    properties:
+      percentage:
+        type: integer
+        description: Percentage to which the light should be dimmed to.
+        minimum: 0
+        maximum: 100
+      sentAt:
+        $ref: '#/components/schemas/sentAt'
+  sentAt:
+    type: string
+    format: date-time
+    description: Date and time when the message was sent.
+```
+
+### Composition with allOf
+
+AsyncAPI supports model composition using `allOf`. Properties on the base schema and extension schemas are validated independently but compose into a single object:
+
+```yaml
+schemas:
+  ErrorModel:
+    type: object
+    required:
+      - message
+      - code
+    properties:
+      message:
+        type: string
+      code:
+        type: integer
+        minimum: 100
+        maximum: 600
+  ExtendedErrorModel:
+    allOf:
+      - $ref: '#/components/schemas/ErrorModel'
+      - type: object
+        required:
+          - rootCause
+        properties:
+          rootCause:
+            type: string
+```
+
+### Multi Format Schema Object with Avro
+
+Use the Multi Format Schema Object to inline an Avro schema directly:
+
+```yaml
+channels:
+  example:
+    messages:
+      myMessage:
+        payload:
+          schemaFormat: 'application/vnd.apache.avro;version=1.9.0'
+          schema:
+            type: record
+            name: User
+            namespace: com.company
+            doc: User information
+            fields:
+              - name: displayName
+                type: string
+              - name: age
+                type: int
+```
+
+To reference an external Avro schema file, use a `$ref` within the `schema` field:
+
+```yaml
+payload:
+  schemaFormat: 'application/vnd.apache.avro+yaml;version=1.9.0'
+  schema:
+    $ref: './user-create.avsc'
+```
+
+### Polymorphism with discriminator
+
+```yaml
+schemas:
+  Pet:
+    type: object
+    discriminator: petType
+    properties:
+      name:
+        type: string
+      petType:
+        type: string
+    required:
+      - name
+      - petType
+  Cat:
+    description: A representation of a cat
+    allOf:
+      - $ref: '#/components/schemas/Pet'
+      - type: object
+        properties:
+          huntingSkill:
+            type: string
+            description: The measured skill for hunting
+            enum:
+              - clueless
+              - lazy
+              - adventurous
+              - aggressive
+        required:
+          - huntingSkill
+```
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="Message Object" href="/reference/message-object">
+    How schema definitions are applied to message payloads and headers.
+  </Card>
+  <Card title="Components Object" href="/reference/components-object">
+    Reusable schema definitions stored in `components.schemas`.
+  </Card>
+  <Card title="Correlation ID Object" href="/reference/correlation-id">
+    Runtime expressions that reference values within a message.
+  </Card>
+  <Card title="Specification Extensions" href="/reference/specification-extensions">
+    Adding custom fields to schema and other AsyncAPI objects.
+  </Card>
+</CardGroup>

@@ -1,0 +1,72 @@
+---
+title: "AsyncAPI specification examples: protocols and patterns"
+description: "Browse working AsyncAPI 3.1.0 document examples covering Kafka, MQTT, WebSocket, HTTP streaming, RPC, and message request-reply patterns."
+---
+
+The AsyncAPI specification repository ships a set of ready-to-run example documents that each target a different protocol or messaging pattern. Whether you are new to AsyncAPI or looking for a reference to adapt for your own API, these examples show how the specification handles brokers, channels, messages, security, and advanced patterns such as request-reply and message correlation.
+
+<CardGroup cols={2}>
+  <Card title="Kafka example" icon="layer-group" href="/examples/kafka">
+    Full Kafka streetlights API with SASL/SCRAM and mTLS security, dynamic channel addresses, and operation traits.
+  </Card>
+  <Card title="MQTT and WebSocket" icon="wifi" href="/examples/mqtt-websockets">
+    MQTT-based IoT control API and a WebSocket real-time market-data stream side by side.
+  </Card>
+  <Card title="Request-reply patterns" icon="arrow-right-arrow-left" href="/examples/request-reply">
+    Kafka request-reply with the Operation Reply Object, correlation IDs, and RPC-style patterns over AMQP.
+  </Card>
+  <Card title="Concepts" icon="book-open" href="/concepts">
+    Back to the core AsyncAPI concepts that underpin all of these examples.
+  </Card>
+</CardGroup>
+
+## All example files
+
+The table below lists every example file in the [`spec/examples/`](https://github.com/asyncapi/spec/tree/master/examples) directory of the AsyncAPI specification repository, along with a short description of what it demonstrates.
+
+| File | What it demonstrates |
+|------|----------------------|
+| `simple-asyncapi.yml` | Minimal account service that sends a `UserSignedUp` event. The quickest starting point for a new AsyncAPI document. |
+| `streetlights-kafka-asyncapi.yml` | Full IoT streetlights API over Kafka with SASL/SCRAM and mTLS security schemes, parameterised channel addresses, message traits, and operation traits. |
+| `streetlights-mqtt-asyncapi.yml` | The same streetlights API transported over MQTT with API key, OAuth 2.0 (all four flows), and OpenID Connect security. |
+| `streetlights-operation-security-asyncapi.yml` | Extends the Kafka streetlights example to show how security can be declared at the individual operation level, not just the server level. |
+| `gitter-streaming-asyncapi.yml` | HTTP streaming API (Gitter) that uses chunked transfer encoding and a bearer-token security scheme. |
+| `websocket-gemini-asyncapi.yml` | Gemini cryptocurrency exchange WebSocket API with WebSocket channel bindings and a rich symbol enumeration. |
+| `adeo-kafka-request-reply-asyncapi.yml` | Kafka request-reply pattern using the Operation Reply Object and a `REPLY_TOPIC` header to dynamically address the response channel. |
+| `rpc-client-asyncapi.yml` | AMQP RPC client that sends a sum request on a durable queue and receives the result on an exclusive reply queue. |
+| `rpc-server-asyncapi.yml` | Counterpart RPC server document that receives the sum request and sends the result back. |
+| `correlation-id-asyncapi.yml` | Shows two ways to define a Correlation ID Object — inline on a message and via a `$ref` to a reusable component. |
+| `anyof-asyncapi.yml` | Demonstrates `anyOf` schema composition for message payloads. |
+| `oneof-asyncapi.yml` | Demonstrates `oneOf` schema composition for message payloads. |
+| `not-asyncapi.yml` | Demonstrates the `not` keyword in schema definitions. |
+| `application-headers-asyncapi.yml` | Shows how to model application-level message headers. |
+| `mercure-asyncapi.yml` | Mercure protocol example for server-sent events and pub/sub over HTTP. |
+| `slack-rtm-asyncapi.yml` | Slack Real-Time Messaging API modelled as an AsyncAPI document. |
+| `kraken-websocket-request-reply-message-filter-in-reply-asyncapi.yml` | Kraken exchange WebSocket API with message-filter-based request-reply. |
+| `kraken-websocket-request-reply-multiple-channels-asyncapi.yml` | Kraken exchange WebSocket API demonstrating request-reply across multiple channels. |
+| `operation-security-asyncapi.yml` | Standalone demonstration of per-operation security declarations. |
+
+## Where to find the source files
+
+All example files live in the [`spec/examples/`](https://github.com/asyncapi/spec/tree/master/examples) directory of the [asyncapi/spec](https://github.com/asyncapi/spec) GitHub repository. You can open any of them directly in [AsyncAPI Studio](https://studio.asyncapi.com/) by pasting the raw file URL into the Studio's import field.
+
+<Tip>
+Naming your own AsyncAPI file with `asyncapi` in the filename (for example, `my-service-asyncapi.yml`) enables schema-aware autocompletion and validation in editors such as VS Code and IntelliJ IDEA via the [SchemaStore](https://www.schemastore.org/json/) integration.
+</Tip>
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="Servers object" icon="server" href="/reference/servers-object">
+    Protocol, host, and security configuration for each server.
+  </Card>
+  <Card title="Channels object" icon="arrow-right" href="/reference/channels-object">
+    Channel addresses, parameters, and message bindings.
+  </Card>
+  <Card title="Operations object" icon="play" href="/reference/operations-object">
+    Send and receive actions, traits, and reply configuration.
+  </Card>
+  <Card title="Components object" icon="puzzle-piece" href="/reference/components-object">
+    Reusable messages, schemas, security schemes, and more.
+  </Card>
+</CardGroup>

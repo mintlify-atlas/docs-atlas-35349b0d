@@ -1,0 +1,280 @@
+---
+title: "Secure your AsyncAPI with security scheme definitions"
+description: "Learn how to define and apply Security Scheme Objects in AsyncAPI 3.1.0, covering SASL, X.509, OAuth2, API keys, OpenID Connect, and more."
+---
+
+AsyncAPI provides a first-class mechanism for documenting how connections and operations are authenticated and authorized. Security is declared in two places: on a **server** to protect the connection itself, and on an **operation** to restrict who can perform it. The definitions live in `components/securitySchemes` and are referenced from wherever they apply. This guide covers every supported scheme type and shows real examples from the Streetlights reference implementations.
+
+## Security Scheme Object
+
+A **Security Scheme Object** describes a single authentication or authorization mechanism. Its required `type` field selects the scheme. All other fields depend on the chosen type.
+
+### Supported types
+
+| Type | Description |
+|---|---|
+| `userPassword` | Simple username and password authentication |
+| `apiKey` | API key passed as the username (`in: user`) or password (`in: password`) |
+| `X509` | Mutual TLS using X.509 certificates |
+| `symmetricEncryption` | End-to-end symmetric encryption |
+| `asymmetricEncryption` | End-to-end asymmetric encryption |
+| `httpApiKey` | API key in an HTTP header, query parameter, or cookie |
+| `http` | HTTP authentication (e.g., `basic`, `bearer` / JWT) |
+| `oauth2` | OAuth 2.0 with one or more flows |
+| `openIdConnect` | OpenID Connect discovery |
+| `plain` | SASL PLAIN mechanism |
+| `scramSha256` | SASL SCRAM-SHA-256 |
+| `scramSha512` | SASL SCRAM-SHA-512 |
+| `gssapi` | SASL GSSAPI (Kerberos) |
+
+### Fixed fields
+
+| Field | Applies To | Description |
+|---|---|---|
+| `type` | any | **Required.** The security scheme type. |
+| `description` | any | CommonMark-formatted description. |
+| `name` | `httpApiKey` | **Required.** Header, query, or cookie parameter name. |
+| `in` | `apiKey`, `httpApiKey` | **Required.** Location: `user` or `password` for `apiKey`; `query`, `header`, or `cookie` for `httpApiKey`. |
+| `scheme` | `http` | **Required.** HTTP authorization scheme name (e.g., `basic`, `bearer`). |
+| `bearerFormat` | `http` with `bearer` | Hint about bearer token format, primarily for documentation. |
+| `flows` | `oauth2` | **Required.** OAuth Flows Object. |
+| `openIdConnectUrl` | `openIdConnect` | **Required.** Absolute URL to the OpenID Connect discovery document. |
+| `scopes` | `oauth2`, `openIdConnect` | List of scope names required. |
+
+## SASL and X.509 examples from Streetlights Kafka
+
+The Streetlights Kafka API defines two security schemes — one using SASL/SCRAM-SHA-256 and one using X.509 mutual TLS — both referenced from the server definitions.
+
+```yaml
+components:
+  securitySchemes:
+    saslScram:
+      type: scramSha256
+      description: Provide your username and password for SASL/SCRAM authentication
+    certs:
+      type: X509
+      description: Download the certificate files from service provider
+```
+
+These schemes are applied at the server level:
+
+```yaml
+servers:
+  scram-connections:
+    host: 'test.mykafkacluster.org:18092'
+    protocol: kafka-secure
+    description: Test broker secured with scramSha256
+    security:
+      - $ref: '#/components/securitySchemes/saslScram'
+  mtls-connections:
+    host: 'test.mykafkacluster.org:28092'
+    protocol: kafka-secure
+    description: Test broker secured with X509
+    security:
+      - $ref: '#/components/securitySchemes/certs'
+```
+
+<Note>
+The `security` field on a server is a list of alternative schemes. A client only needs to satisfy **one** of the listed schemes to authorize the connection.
+</Note>
+
+## API key example
+
+An API key scheme used in MQTT passes the key as the MQTT username:
+
+```yaml
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: user
+      description: Provide your API key as the user and leave the password empty.
+```
+
+For HTTP-based protocols, use `httpApiKey` to place the key in a header:
+
+```yaml
+components:
+  securitySchemes:
+    httpApiAuth:
+      type: httpApiKey
+      name: api_key
+      in: header
+```
+
+## HTTP authentication
+
+Use `type: http` for standard HTTP authentication schemes defined in RFC 7235.
+
+<Tabs>
+  <Tab title="Basic auth">
+    ```yaml
+    components:
+      securitySchemes:
+        basicAuth:
+          type: http
+          scheme: basic
+    ```
+  </Tab>
+  <Tab title="JWT bearer">
+    ```yaml
+    components:
+      securitySchemes:
+        JWTAuth:
+          type: http
+          scheme: bearer
+          bearerFormat: JWT
+    ```
+  </Tab>
+</Tabs>
+
+## OAuth2 example with all flows
+
+The Streetlights MQTT API defines an OAuth2 scheme supporting all four flows. Each flow specifies the scopes it makes available.
+
+```yaml
+components:
+  securitySchemes:
+    supportedOauthFlows:
+      type: oauth2
+      description: Flows to support OAuth 2.0
+      flows:
+        implicit:
+          authorizationUrl: 'https://authserver.example/auth'
+          availableScopes:
+            'streetlights:on': Ability to switch lights on
+            'streetlights:off': Ability to switch lights off
+            'streetlights:dim': Ability to dim the lights
+        password:
+          tokenUrl: 'https://authserver.example/token'
+          availableScopes:
+            'streetlights:on': Ability to switch lights on
+            'streetlights:off': Ability to switch lights off
+            'streetlights:dim': Ability to dim the lights
+        clientCredentials:
+          tokenUrl: 'https://authserver.example/token'
+          availableScopes:
+            'streetlights:on': Ability to switch lights on
+            'streetlights:off': Ability to switch lights off
+            'streetlights:dim': Ability to dim the lights
+        authorizationCode:
+          authorizationUrl: 'https://authserver.example/auth'
+          tokenUrl: 'https://authserver.example/token'
+          refreshUrl: 'https://authserver.example/refresh'
+          availableScopes:
+            'streetlights:on': Ability to switch lights on
+            'streetlights:off': Ability to switch lights off
+            'streetlights:dim': Ability to dim the lights
+```
+
+### OAuth Flows Object fields
+
+| Field | Applies to flows | Description |
+|---|---|---|
+| `authorizationUrl` | `implicit`, `authorizationCode` | **Required.** Absolute URL of the authorization endpoint. |
+| `tokenUrl` | `password`, `clientCredentials`, `authorizationCode` | **Required.** Absolute URL of the token endpoint. |
+| `refreshUrl` | any | URL for obtaining refresh tokens. |
+| `availableScopes` | any | **Required.** Map of scope name to description. |
+
+## OpenID Connect
+
+```yaml
+components:
+  securitySchemes:
+    openIdConnectWellKnown:
+      type: openIdConnect
+      openIdConnectUrl: 'https://authserver.example/.well-known'
+```
+
+The `openIdConnectUrl` must point to the well-known discovery document, from which tooling and clients can retrieve the OAuth2 configuration automatically.
+
+## Applying security at the server level
+
+Attach one or more `$ref` pointers (or inline scheme objects) to the server's `security` list. Only one of the listed alternatives needs to be satisfied.
+
+```yaml
+servers:
+  production:
+    host: 'test.mosquitto.org:{port}'
+    protocol: mqtt
+    security:
+      - $ref: '#/components/securitySchemes/apiKey'
+      - $ref: '#/components/securitySchemes/supportedOauthFlows'
+      - $ref: '#/components/securitySchemes/openIdConnectWellKnown'
+```
+
+## Applying security at the operation level
+
+Operations can declare their own security requirements in addition to the server-level requirements. Both must be satisfied.
+
+```yaml
+operations:
+  sendUserSignUp:
+    action: send
+    channel:
+      $ref: '#/channels/userSignup'
+    security:
+      - type: oauth2
+        description: The oauth security descriptions
+        flows:
+          clientCredentials:
+            tokenUrl: 'https://example.com/api/oauth/dialog'
+            availableScopes:
+              'subscribe:auth_revocations': Scope required for authorization revocation topic
+        scopes:
+          - 'subscribe:auth_revocations'
+```
+
+<Warning>
+When both server-level and operation-level security are defined, **both** must be satisfied. Operation-level security does not replace server-level security.
+</Warning>
+
+## Defining schemes inline vs. in components
+
+Security schemes can be declared inline on a server or operation, or defined once in `components/securitySchemes` and referenced with `$ref`. Using components avoids repetition and makes updates easier.
+
+<Tabs>
+  <Tab title="Inline">
+    ```yaml
+    servers:
+      production:
+        host: broker.example.com:9092
+        protocol: kafka-secure
+        security:
+          - type: scramSha256
+            description: SASL/SCRAM-SHA-256
+    ```
+  </Tab>
+  <Tab title="Using $ref">
+    ```yaml
+    servers:
+      production:
+        host: broker.example.com:9092
+        protocol: kafka-secure
+        security:
+          - $ref: '#/components/securitySchemes/saslScram'
+    components:
+      securitySchemes:
+        saslScram:
+          type: scramSha256
+          description: SASL/SCRAM-SHA-256
+    ```
+  </Tab>
+</Tabs>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Bindings" href="/guides/bindings">
+    Add protocol-specific configuration alongside security settings.
+  </Card>
+  <Card title="Reusable components" href="/guides/reusable-components">
+    Centralize security scheme definitions in the Components Object.
+  </Card>
+  <Card title="Security schemes reference" href="/reference/security-schemes">
+    Complete field-by-field reference for all scheme types.
+  </Card>
+  <Card title="Examples: Kafka" href="/examples/kafka">
+    See the full Streetlights Kafka example with SASL and X.509 security.
+  </Card>
+</CardGroup>

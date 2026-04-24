@@ -1,0 +1,274 @@
+---
+title: "Channels Object: message channel definitions guide"
+description: "Reference for the AsyncAPI Channels Object and Channel Object. Covers address, address expressions, messages, parameters, server scoping, and bindings."
+---
+
+The Channels Object is a patterned map containing all the Channel Object definitions the application MUST use during runtime. A channel is an addressable component, made available by the server, for the organization of messages — sender applications send messages to channels and receiver applications receive messages from channels. Each entry in the Channels Object is keyed by a unique `channelId`.
+
+## Channels Object
+
+### Patterned fields
+
+| Field Pattern | Type | Description |
+|---|:---:|---|
+| `{channelId}` | Channel Object \| Reference Object | An identifier for the described channel. The `channelId` value is **case-sensitive**. Tools and libraries MAY use the `channelId` to uniquely identify a channel, therefore, it is RECOMMENDED to follow common programming naming conventions. |
+
+### Channels Object example
+
+<CodeGroup>
+```yaml YAML
+userSignedUp:
+  address: 'user.signedup'
+  messages:
+    userSignedUp:
+      $ref: '#/components/messages/userSignedUp'
+```
+
+```json JSON
+{
+  "userSignedUp": {
+    "address": "user.signedup",
+    "messages": {
+      "userSignedUp": {
+        "$ref": "#/components/messages/userSignedUp"
+      }
+    }
+  }
+}
+```
+</CodeGroup>
+
+---
+
+## Channel Object
+
+Describes a shared communication channel.
+
+### Fields
+
+<ParamField path="address" type="string | null">
+  An optional string representation of this channel's address. The address is typically the "topic name", "routing key", "event type", or "path". When `null` or absent, it MUST be interpreted as unknown. This is useful when the address is generated dynamically at runtime or can't be known upfront. It MAY contain [Channel Address Expressions](#channel-address-expressions). Query parameters and fragments SHALL NOT be used; instead use bindings to define them.
+</ParamField>
+
+<ParamField path="messages" type="Messages Object">
+  A map of the messages that will be sent to this channel by any application at any time. **Every message sent to this channel MUST be valid against one, and only one, of the message objects defined in this map.** See [Messages Object](#messages-object) below.
+</ParamField>
+
+<ParamField path="title" type="string">
+  A human-friendly title for the channel.
+</ParamField>
+
+<ParamField path="summary" type="string">
+  A short summary of the channel.
+</ParamField>
+
+<ParamField path="description" type="string">
+  An optional description of this channel. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="servers" type="array of Reference Objects">
+  An array of `$ref` pointers to the definition of the servers in which this channel is available. If the channel is located in the root Channels Object, it MUST point to a subset of server definitions located in the root Servers Object, and MUST NOT point to a subset of server definitions located in the Components Object or anywhere else. If `servers` is absent or empty, this channel MUST be available on all the servers defined in the Servers Object.
+
+  <Warning>
+    The `servers` property value MUST be an array of Reference Objects and MUST NOT contain an array of Server Objects directly. It is RECOMMENDED that parsers dereference this property for a better development experience.
+  </Warning>
+</ParamField>
+
+<ParamField path="parameters" type="Parameters Object">
+  A map of the parameters included in the channel address. It MUST be present only when the address contains [Channel Address Expressions](#channel-address-expressions).
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for logical grouping of channels. Each tag is a Tag Object with a required `name` and optional `description`.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation for this channel.
+</ParamField>
+
+<ParamField path="bindings" type="Channel Bindings Object | Reference Object">
+  A map where the keys describe the name of the protocol and the values describe protocol-specific definitions for the channel. See the [Bindings guide](/guides/bindings).
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Complete Channel Object example
+
+<CodeGroup>
+```yaml YAML
+address: 'users.{userId}'
+title: Users channel
+description: This channel is used to exchange messages about user events.
+messages:
+  userSignedUp:
+    $ref: '#/components/messages/userSignedUp'
+  userCompletedOrder:
+    $ref: '#/components/messages/userCompletedOrder'
+parameters:
+  userId:
+    $ref: '#/components/parameters/userId'
+servers:
+  - $ref: '#/servers/rabbitmqInProd'
+  - $ref: '#/servers/rabbitmqInStaging'
+bindings:
+  amqp:
+    is: queue
+    queue:
+      exclusive: true
+tags:
+  - name: user
+    description: User-related messages
+externalDocs:
+  description: 'Find more info here'
+  url: 'https://example.com'
+```
+
+```json JSON
+{
+  "address": "users.{userId}",
+  "title": "Users channel",
+  "description": "This channel is used to exchange messages about user events.",
+  "messages": {
+    "userSignedUp": {
+      "$ref": "#/components/messages/userSignedUp"
+    },
+    "userCompletedOrder": {
+      "$ref": "#/components/messages/userCompletedOrder"
+    }
+  },
+  "parameters": {
+    "userId": {
+      "$ref": "#/components/parameters/userId"
+    }
+  },
+  "servers": [
+    { "$ref": "#/servers/rabbitmqInProd" },
+    { "$ref": "#/servers/rabbitmqInStaging" }
+  ],
+  "bindings": {
+    "amqp": {
+      "is": "queue",
+      "queue": {
+        "exclusive": true
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "user",
+      "description": "User-related messages"
+    }
+  ],
+  "externalDocs": {
+    "description": "Find more info here",
+    "url": "https://example.com"
+  }
+}
+```
+</CodeGroup>
+
+### Channels from the Streetlights Kafka API
+
+The following channels use dynamic addresses with the `{streetlightId}` parameter:
+
+```yaml
+channels:
+  lightingMeasured:
+    address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+    description: The topic on which measured values may be produced and consumed.
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightTurnOn:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.on'
+    messages:
+      turnOn:
+        $ref: '#/components/messages/turnOnOff'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+```
+
+---
+
+## Channel Address Expressions
+
+Channel addresses MAY contain expressions that define dynamic values within the address string.
+
+Expressions MUST be composed of a name enclosed in curly braces (`{` and `}`). For example, `{userId}` or `{streetlightId}`.
+
+```yaml
+# Static address
+address: 'user.signedup'
+
+# Dynamic address using an expression
+address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+```
+
+<Tip>
+When an address contains expressions, the `parameters` field MUST be present in the Channel Object to document each named parameter. The key in the `parameters` map MUST match the parameter name used in the address.
+</Tip>
+
+---
+
+## Messages Object
+
+Describes a map of messages included in a channel. Every message sent to the channel MUST be valid against one, and only one, of the message objects defined here.
+
+### Patterned fields
+
+| Field Pattern | Type | Description |
+|---|:---:|---|
+| `{messageId}` | Message Object \| Reference Object | The key represents the message identifier. The `messageId` value is **case-sensitive**. Tools and libraries MAY use the `messageId` value to uniquely identify a message, therefore, it is RECOMMENDED to follow common programming naming conventions. |
+
+### Messages Object example
+
+<CodeGroup>
+```yaml YAML
+userSignedUp:
+  $ref: '#/components/messages/userSignedUp'
+userCompletedOrder:
+  $ref: '#/components/messages/userCompletedOrder'
+```
+
+```json JSON
+{
+  "userSignedUp": {
+    "$ref": "#/components/messages/userSignedUp"
+  },
+  "userCompletedOrder": {
+    "$ref": "#/components/messages/userCompletedOrder"
+  }
+}
+```
+</CodeGroup>
+
+---
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="AsyncAPI Object" href="/reference/asyncapi-object">
+    The root document object that contains the Channels Object.
+  </Card>
+  <Card title="Operations Object" href="/reference/operations-object">
+    Operations that reference channels via `$ref` pointers.
+  </Card>
+  <Card title="Message Object" href="/reference/message-object">
+    Full reference for the Message Object used inside channels.
+  </Card>
+  <Card title="Components Object" href="/reference/components-object">
+    Reusable channel, message, and parameter definitions.
+  </Card>
+  <Card title="Bindings guide" href="/guides/bindings">
+    Protocol-specific binding configuration for channels.
+  </Card>
+  <Card title="Servers and Channels guide" href="/guides/servers-and-channels">
+    Conceptual guide to working with servers and channels.
+  </Card>
+</CardGroup>

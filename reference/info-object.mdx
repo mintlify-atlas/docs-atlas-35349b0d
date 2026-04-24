@@ -1,0 +1,187 @@
+---
+title: "Info Object: AsyncAPI application metadata reference"
+description: "Reference for the AsyncAPI Info Object covering title, version, description, termsOfService, contact, license, tags, and externalDocs fields."
+---
+
+The Info Object provides metadata about the API. The metadata can be used by the clients if needed. It is a required field on the [AsyncAPI Object](/reference/asyncapi-object) and carries human-readable and machine-readable information that tooling, portals, and consumers use to identify and describe the application.
+
+## Info Object fields
+
+<ParamField path="title" type="string" required>
+  The title of the application.
+</ParamField>
+
+<ParamField path="version" type="string" required>
+  Provides the version of the application API (not to be confused with the specification version).
+</ParamField>
+
+<ParamField path="description" type="string">
+  A short description of the application. [CommonMark syntax](https://spec.commonmark.org/) can be used for rich text representation.
+</ParamField>
+
+<ParamField path="termsOfService" type="string">
+  A URL to the Terms of Service for the API. This MUST be in the form of an absolute URL.
+</ParamField>
+
+<ParamField path="contact" type="Contact Object">
+  The contact information for the exposed API. See [Contact Object](#contact-object) below.
+</ParamField>
+
+<ParamField path="license" type="License Object">
+  The license information for the exposed API. See [License Object](#license-object) below.
+</ParamField>
+
+<ParamField path="tags" type="Tags Object">
+  A list of tags for application API documentation control. Tags can be used for logical grouping of applications. Each tag is a Tag Object with a required `name` and optional `description` and `externalDocs`.
+</ParamField>
+
+<ParamField path="externalDocs" type="External Documentation Object | Reference Object">
+  Additional external documentation of the exposed API. Requires a `url` field (absolute URL) and supports an optional `description`.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+## Info Object example
+
+<CodeGroup>
+```yaml YAML
+title: AsyncAPI Sample App
+version: 1.0.1
+description: This is a sample app.
+termsOfService: https://asyncapi.org/terms/
+contact:
+  name: API Support
+  url: https://www.asyncapi.org/support
+  email: support@asyncapi.org
+license:
+  name: Apache 2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0.html
+externalDocs:
+  description: Find more info here
+  url: https://www.asyncapi.org
+tags:
+  - name: e-commerce
+```
+
+```json JSON
+{
+  "title": "AsyncAPI Sample App",
+  "version": "1.0.1",
+  "description": "This is a sample app.",
+  "termsOfService": "https://asyncapi.org/terms/",
+  "contact": {
+    "name": "API Support",
+    "url": "https://www.asyncapi.org/support",
+    "email": "support@asyncapi.org"
+  },
+  "license": {
+    "name": "Apache 2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
+  },
+  "externalDocs": {
+    "description": "Find more info here",
+    "url": "https://www.asyncapi.org"
+  },
+  "tags": [
+    {
+      "name": "e-commerce"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+## Contact Object
+
+Contact information for the exposed API.
+
+<ParamField path="name" type="string">
+  The identifying name of the contact person/organization.
+</ParamField>
+
+<ParamField path="url" type="string">
+  The URL pointing to the contact information. This MUST be in the form of an absolute URL.
+</ParamField>
+
+<ParamField path="email" type="string">
+  The email address of the contact person/organization. MUST be in the format of an email address.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### Contact Object example
+
+<CodeGroup>
+```yaml YAML
+name: API Support
+url: https://www.example.com/support
+email: support@example.com
+```
+
+```json JSON
+{
+  "name": "API Support",
+  "url": "https://www.example.com/support",
+  "email": "support@example.com"
+}
+```
+</CodeGroup>
+
+---
+
+## License Object
+
+License information for the exposed API.
+
+<ParamField path="name" type="string" required>
+  The license name used for the API.
+</ParamField>
+
+<ParamField path="url" type="string">
+  A URL to the license used for the API. This MUST be in the form of an absolute URL.
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+### License Object example
+
+<CodeGroup>
+```yaml YAML
+name: Apache 2.0
+url: https://www.apache.org/licenses/LICENSE-2.0.html
+```
+
+```json JSON
+{
+  "name": "Apache 2.0",
+  "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
+}
+```
+</CodeGroup>
+
+---
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="AsyncAPI Object" href="/reference/asyncapi-object">
+    The root document object that contains the Info Object.
+  </Card>
+  <Card title="Security Schemes" href="/reference/security-schemes">
+    Authentication and authorization schemes for servers and operations.
+  </Card>
+  <Card title="Specification Extensions" href="/reference/specification-extensions">
+    How to extend AsyncAPI objects with custom fields.
+  </Card>
+  <Card title="Kafka example" href="/examples/kafka">
+    A complete AsyncAPI document for a Kafka-based API.
+  </Card>
+</CardGroup>

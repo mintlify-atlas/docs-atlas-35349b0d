@@ -1,0 +1,425 @@
+---
+title: "MQTT and WebSocket protocol AsyncAPI document examples"
+description: "Explore MQTT and WebSocket AsyncAPI documents — MQTT streetlights with OAuth 2.0, and a WebSocket market-data stream with channel-level bindings."
+---
+
+Both MQTT and WebSocket are well-suited to real-time, event-driven APIs but they have distinct connection models. MQTT is a lightweight publish-subscribe protocol designed for constrained devices and unreliable networks. WebSocket provides a persistent, full-duplex TCP connection typically initiated over HTTP. This page walks through a concrete AsyncAPI 3.1.0 document for each protocol so you can see how the specification captures their differences.
+
+<Tabs>
+  <Tab title="MQTT example">
+    ## Streetlights MQTT API
+
+    The `streetlights-mqtt-asyncapi.yml` example describes the same smart city streetlights API as the [Kafka example](/examples/kafka), but over MQTT. The server definition is the most significant difference: MQTT uses topic-based addressing with forward slashes rather than Kafka's dot-separated topic names, and the security model uses API keys and OAuth 2.0 instead of SASL/SCRAM or mTLS.
+
+    ### Server definition
+
+    The MQTT server uses `test.mosquitto.org` and supports two ports: 1883 (plaintext) and 8883 (TLS). The port is modelled as a server variable so that a single server entry covers both options.
+
+    ```yaml
+    servers:
+      production:
+        host: 'test.mosquitto.org:{port}'
+        protocol: mqtt
+        description: Test broker
+        variables:
+          port:
+            description: Secure connection (TLS) is available through port 8883.
+            default: '1883'
+            enum:
+              - '1883'
+              - '8883'
+        security:
+          - $ref: '#/components/securitySchemes/apiKey'
+          - type: oauth2
+            description: Flows to support OAuth 2.0
+            flows:
+              implicit:
+                authorizationUrl: 'https://authserver.example/auth'
+                availableScopes:
+                  'streetlights:on': Ability to switch lights on
+                  'streetlights:off': Ability to switch lights off
+                  'streetlights:dim': Ability to dim the lights
+              password:
+                tokenUrl: 'https://authserver.example/token'
+                availableScopes:
+                  'streetlights:on': Ability to switch lights on
+                  'streetlights:off': Ability to switch lights off
+                  'streetlights:dim': Ability to dim the lights
+              clientCredentials:
+                tokenUrl: 'https://authserver.example/token'
+                availableScopes:
+                  'streetlights:on': Ability to switch lights on
+                  'streetlights:off': Ability to switch lights off
+                  'streetlights:dim': Ability to dim the lights
+              authorizationCode:
+                authorizationUrl: 'https://authserver.example/auth'
+                tokenUrl: 'https://authserver.example/token'
+                refreshUrl: 'https://authserver.example/refresh'
+                availableScopes:
+                  'streetlights:on': Ability to switch lights on
+                  'streetlights:off': Ability to switch lights off
+                  'streetlights:dim': Ability to dim the lights
+            scopes:
+              - 'streetlights:on'
+              - 'streetlights:off'
+              - 'streetlights:dim'
+          - $ref: '#/components/securitySchemes/openIdConnectWellKnown'
+        tags:
+          - name: 'env:production'
+            description: This environment is meant for production use case
+          - name: 'kind:remote'
+            description: This server is a remote server. Not exposed by the application
+          - name: 'visibility:public'
+            description: This resource is public and available to everyone
+    ```
+
+    Three security schemes are listed on the server: an API key (sent as the MQTT username), all four OAuth 2.0 flows, and an OpenID Connect discovery endpoint. A client only needs to satisfy **one** of them to connect.
+
+    ### Channels and operations
+
+    MQTT topic paths use forward slashes and follow a hierarchy. The `{streetlightId}` parameter appears in the same position as the Kafka example, but the separator is `/` instead of `.`.
+
+    ```yaml
+    channels:
+      lightingMeasured:
+        address: 'smartylighting/streetlights/1/0/event/{streetlightId}/lighting/measured'
+        messages:
+          lightMeasured:
+            $ref: '#/components/messages/lightMeasured'
+        description: The topic on which measured values may be produced and consumed.
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+      lightTurnOn:
+        address: 'smartylighting/streetlights/1/0/action/{streetlightId}/turn/on'
+        messages:
+          turnOn:
+            $ref: '#/components/messages/turnOnOff'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+      lightTurnOff:
+        address: 'smartylighting/streetlights/1/0/action/{streetlightId}/turn/off'
+        messages:
+          turnOff:
+            $ref: '#/components/messages/turnOnOff'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+      lightsDim:
+        address: 'smartylighting/streetlights/1/0/action/{streetlightId}/dim'
+        messages:
+          dimLight:
+            $ref: '#/components/messages/dimLight'
+        parameters:
+          streetlightId:
+            $ref: '#/components/parameters/streetlightId'
+    operations:
+      receiveLightMeasurement:
+        action: receive
+        channel:
+          $ref: '#/channels/lightingMeasured'
+        summary: >-
+          Inform about environmental lighting conditions of a particular
+          streetlight.
+        traits:
+          - $ref: '#/components/operationTraits/mqtt'
+        messages:
+          - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+      turnOn:
+        action: send
+        channel:
+          $ref: '#/channels/lightTurnOn'
+        traits:
+          - $ref: '#/components/operationTraits/mqtt'
+        messages:
+          - $ref: '#/channels/lightTurnOn/messages/turnOn'
+      turnOff:
+        action: send
+        channel:
+          $ref: '#/channels/lightTurnOff'
+        traits:
+          - $ref: '#/components/operationTraits/mqtt'
+        messages:
+          - $ref: '#/channels/lightTurnOff/messages/turnOff'
+      dimLight:
+        action: send
+        channel:
+          $ref: '#/channels/lightsDim'
+        traits:
+          - $ref: '#/components/operationTraits/mqtt'
+        messages:
+          - $ref: '#/channels/lightsDim/messages/dimLight'
+    ```
+
+    ### MQTT operation trait
+
+    The `mqtt` operation trait sets QoS level 1 (at-least-once delivery) for every operation:
+
+    ```yaml
+    operationTraits:
+      mqtt:
+        bindings:
+          mqtt:
+            qos: 1
+    ```
+
+    QoS 1 means the broker confirms receipt of each message, providing a delivery guarantee that QoS 0 (fire-and-forget) does not.
+
+    <Note>
+      The full component section — messages, schemas, and security schemes — mirrors the Kafka example closely. The main protocol-specific differences are the server host/protocol, the topic separator character, and the MQTT QoS binding on the operation trait.
+    </Note>
+  </Tab>
+  <Tab title="WebSocket example">
+    ## Gemini market data WebSocket API
+
+    The `websocket-gemini-asyncapi.yml` example describes the Gemini cryptocurrency exchange's public market data stream. Unlike MQTT, WebSocket establishes a single persistent connection and streams all data over it. There is no broker — the client connects directly to the API server.
+
+    ### Server and protocol
+
+    ```yaml
+    asyncapi: 3.1.0
+    info:
+      title: Gemini Market Data Websocket API
+      version: 1.0.0
+      description: >
+        Market data is a public API that streams all the market data on a given
+        symbol.
+
+
+        You can quickly play with the API using
+        [websocat](https://github.com/vi/websocat#installation) like this:
+
+        ```bash
+
+        websocat wss://api.gemini.com/v1/marketdata/btcusd?heartbeat=true -S
+
+        ```
+      contact:
+        name: Gemini
+        url: 'https://www.gemini.com/'
+      externalDocs:
+        url: 'https://docs.sandbox.gemini.com/websocket-api/#market-data'
+    servers:
+      public:
+        host: api.gemini.com
+        protocol: wss
+    ```
+
+    The protocol is `wss` (WebSocket Secure). There is no security scheme on the server because the market data API is public — no authentication is required to subscribe to price feeds.
+
+    ### Channel with WebSocket bindings
+
+    The channel address uses a `{symbol}` path parameter and carries WebSocket-specific query parameter bindings:
+
+    ```yaml
+    channels:
+      marketDataV1:
+        address: '/v1/marketdata/{symbol}'
+        messages:
+          marketData:
+            $ref: '#/components/messages/marketData'
+        parameters:
+          symbol:
+            enum:
+              - btcusd
+              - ethbtc
+              - ethusd
+              - zecusd
+              - zecbtc
+              - zeceth
+              - zecbch
+              - zecltc
+              - bchusd
+              - bchbtc
+              - bcheth
+              - ltcusd
+              - ltcbtc
+              - ltceth
+              - ltcbch
+              - batusd
+              - daiusd
+              - linkusd
+              - oxtusd
+              - batbtc
+              - linkbtc
+              - oxtbtc
+              - bateth
+              - linketh
+              - oxteth
+              - ampusd
+              - compusd
+              - paxgusd
+              - mkrusd
+              - zrxusd
+              - kncusd
+              - manausd
+              - storjusd
+              - snxusd
+              - crvusd
+              - balusd
+              - uniusd
+              - renusd
+              - umausd
+              - yfiusd
+              - btcdai
+              - ethdai
+              - aaveusd
+              - filusd
+              - btceur
+              - btcgbp
+              - etheur
+              - ethgbp
+              - btcsgd
+              - ethsgd
+              - sklusd
+              - grtusd
+              - bntusd
+              - 1inchusd
+              - enjusd
+              - lrcusd
+              - sandusd
+              - cubeusd
+              - lptusd
+              - bondusd
+              - maticusd
+              - injusd
+              - sushiusd
+            description: >
+              Symbols are formatted as CCY1CCY2 where prices are in CCY2 and
+              quantities are in CCY1.
+        bindings:
+          ws:
+            bindingVersion: 0.1.0
+            query:
+              type: object
+              description: >
+                The semantics of entry type filtering is:
+
+                If any entry type is specified as true or false, all of them must be
+                explicitly flagged true to show up in the response
+
+                If no entry types filtering parameters are included in the url, then
+                all entry types will appear in the response
+
+                NOTE: top_of_book has no meaning and initial book events are empty
+                when only trades is specified
+              properties:
+                heartbeat:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Optionally add this parameter and set to true to receive a
+                    heartbeat every 5 seconds
+                top_of_book:
+                  type: boolean
+                  default: false
+                  description: >-
+                    If absent or false, receive full order book depth; if present
+                    and true, receive top of book only. Only applies to bids and
+                    offers.
+                bids:
+                  type: boolean
+                  default: true
+                  description: Include bids in change events
+                offers:
+                  type: boolean
+                  default: true
+                  description: Include asks in change events
+                trades:
+                  type: boolean
+                  default: true
+                  description: Include trade events
+                auctions:
+                  type: boolean
+                  default: true
+                  description: Include auction events
+    ```
+
+    The `bindings.ws.query` object documents the URL query parameters that control which event types are streamed. This is unique to WebSocket — MQTT and Kafka have no equivalent query-string mechanism.
+
+    ### How WebSocket channels differ from MQTT topics
+
+    With MQTT the client subscribes to multiple topics independently and can subscribe or unsubscribe at any time. With WebSocket there is a single connection to a single channel address (one URL per symbol). All messages for that symbol flow over that connection for its lifetime. The `symbol` path parameter in the address is fixed at connection time, not a runtime filter.
+
+    ### Operation and message examples
+
+    ```yaml
+    operations:
+      sendMarketData:
+        action: send
+        channel:
+          $ref: '#/channels/marketDataV1'
+        summary: Receive market updates on a given symbol
+        messages:
+          - $ref: '#/channels/marketDataV1/messages/marketData'
+    components:
+      messages:
+        marketData:
+          summary: Message with marked data information.
+          description: >
+            The initial response message will show the existing state of the order
+            book. Subsequent messages will show all executed trades, as well as all
+            other changes to the order book from orders placed or canceled.
+          payload:
+            $ref: '#/components/schemas/market'
+          examples:
+            - name: updateMessage
+              summary: >-
+                Example of an update message that contains a change in price
+                information.
+              payload:
+                type: update
+                eventId: 36902233362
+                timestamp: 1619769673
+                timestampms: 1619769673527
+                socket_sequence: 661
+                events:
+                  - type: change
+                    side: bid
+                    price: 54350.40
+                    remaining: 0.002
+                    delta: 0.002
+                    reason: place
+            - name: heartbeatMessage
+              summary: Example of additional heartbeat message when you enable them.
+              payload:
+                type: heartbeat
+                socket_sequence: 1656
+    ```
+
+    The message definition includes two inline payload examples — an order book update and a heartbeat. AsyncAPI 3.1.0 supports multiple named examples per message, which tooling can display in documentation or use to generate mock responses.
+
+    <Info>
+      The Gemini example also demonstrates the `oneOf` schema composition pattern. The `market` schema is a `oneOf` that accepts either a `heartbeat` or an `update` object, each defined separately under `components/schemas`.
+    </Info>
+  </Tab>
+</Tabs>
+
+## Protocol comparison
+
+| Aspect | MQTT | WebSocket |
+|--------|------|-----------|
+| Connection model | Broker-mediated pub/sub | Direct client-server persistent connection |
+| Addressing | Topic strings with wildcards | URL path (fixed at connect time) |
+| AsyncAPI protocol value | `mqtt` | `ws` or `wss` |
+| Typical security | API key, OAuth 2.0, TLS | Bearer token, TLS |
+| QoS / delivery guarantee | 0, 1, or 2 (configurable) | None built-in (application-level) |
+| Channel bindings | `mqtt` bindings on operation | `ws` bindings on channel (query params) |
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Kafka example" icon="layer-group" href="/examples/kafka">
+    Full Kafka streetlights document with SASL/SCRAM and mTLS security.
+  </Card>
+  <Card title="Bindings guide" icon="plug" href="/guides/bindings">
+    How protocol-specific bindings work in AsyncAPI.
+  </Card>
+  <Card title="Security schemes reference" icon="lock" href="/reference/security-schemes">
+    All supported AsyncAPI security scheme types.
+  </Card>
+  <Card title="Channels object reference" icon="arrow-right" href="/reference/channels-object">
+    Full reference for channel addresses, parameters, and bindings.
+  </Card>
+</CardGroup>

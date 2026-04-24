@@ -1,0 +1,101 @@
+{
+  "projectType": "general",
+  "projectName": "AsyncAPI Specification",
+  "projectDescription": "The AsyncAPI Specification provides a machine-readable, protocol-agnostic standard for defining asynchronous, message-driven APIs across protocols like Kafka, AMQP, MQTT, WebSockets, and more.",
+  "theme": "luma",
+  "primaryColor": "#9e46d4",
+  "lightColor": "#5bc3f9",
+  "darkColor": "#ffffff",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "concepts",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/document-structure",
+              "guides/servers-and-channels",
+              "guides/messages-and-operations",
+              "guides/security",
+              "guides/bindings",
+              "guides/reusable-components"
+            ]
+          },
+          {
+            "group": "Examples",
+            "pages": [
+              "examples/overview",
+              "examples/kafka",
+              "examples/mqtt-websockets",
+              "examples/request-reply"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Specification Reference",
+        "groups": [
+          {
+            "group": "Core Objects",
+            "pages": [
+              "reference/asyncapi-object",
+              "reference/info-object",
+              "reference/servers-object",
+              "reference/channels-object",
+              "reference/operations-object",
+              "reference/components-object"
+            ]
+          },
+          {
+            "group": "Messages & Schemas",
+            "pages": [
+              "reference/message-object",
+              "reference/schema-object",
+              "reference/correlation-id"
+            ]
+          },
+          {
+            "group": "Security & Extensions",
+            "pages": [
+              "reference/security-schemes",
+              "reference/specification-extensions"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Protocol-agnostic specification supporting Kafka, AMQP, MQTT, WebSockets, STOMP, HTTP, and more",
+    "Machine-readable YAML/JSON document format for describing async APIs",
+    "Channels and Operations model for sender/receiver application definitions",
+    "Reusable Components Object for schemas, messages, security schemes, and parameters",
+    "Protocol-specific Bindings for AMQP, Kafka, MQTT, WebSocket, and other protocols",
+    "Traits mechanism for reusable operation and message behavior",
+    "Security Scheme definitions supporting OAuth2, API keys, HTTP auth, SASL, and X.509",
+    "Correlation ID support for request-reply and message tracing patterns",
+    "Specification Extensions (x-) for custom tooling and documentation metadata",
+    "JSON Schema-based payload definitions with multi-format schema support"
+  ],
+  "publicApiSurface": [
+    "AsyncAPI Object (asyncapi, id, info, servers, channels, operations, components)",
+    "Info Object (title, version, description, contact, license, tags, externalDocs)",
+    "Server Object (host, protocol, protocolVersion, pathname, variables, security, bindings)",
+    "Channel Object (address, messages, parameters, servers, bindings, tags)",
+    "Operation Object (action, channel, messages, reply, traits, security, bindings)",
+    "Message Object (payload, headers, contentType, traits, correlationId, bindings)",
+    "Components Object (schemas, messages, securitySchemes, channels, operations, parameters, messageTraits, operationTraits, serverBindings, channelBindings, operationBindings, messageBindings, correlationIds)",
+    "Security Scheme Object (type: userPassword, apiKey, X509, symmetricEncryption, asymmetricEncryption, httpApiKey, http, oauth2, openIdConnect, plain, scramSha256, scramSha512, gssapi)",
+    "Bindings Objects (AMQP, AMQP1, HTTP, JMS, Kafka, IBMMQ, Mercure, MQTT, MQTT5, NATS, Pulsar, Redis, SNS, Solace, SQS, STOMP, WebSockets)",
+    "Specification Extensions (x- prefixed fields on any object)"
+  ]
+}

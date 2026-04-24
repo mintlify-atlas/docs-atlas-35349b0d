@@ -1,0 +1,199 @@
+---
+title: "AsyncAPI document structure: top-level fields explained"
+description: "Learn how an AsyncAPI 3.1.0 document is organized, from the top-level fields and Info Object to channels, operations, components, and $ref references."
+---
+
+An AsyncAPI document is a machine-readable description of a message-driven API. It is a single JSON or YAML file that captures every piece of information a consumer needs to understand and connect to your application: the servers it runs on, the channels it uses, the operations it performs, and the messages it sends or receives. This guide walks through the top-level structure of an AsyncAPI 3.1.0 document field by field.
+
+## Top-level fields
+
+The root of every AsyncAPI document is the **AsyncAPI Object**. It has eight fixed fields.
+
+| Field | Required | Type | Purpose |
+|---|---|---|---|
+| `asyncapi` | yes | string | Specification version, e.g. `"3.1.0"` |
+| `id` | no | URI string | Unique identifier for the application |
+| `info` | yes | Info Object | Title, version, description, license, contact |
+| `servers` | no | Servers Object | Connection details for brokers or servers |
+| `defaultContentType` | no | string | Default media type for message payloads |
+| `channels` | no | Channels Object | Communication channels the application uses |
+| `operations` | no | Operations Object | Operations the application must implement |
+| `components` | no | Components Object | Reusable definitions |
+
+<Note>
+Every field name in the specification is case-sensitive. `asyncapi` and `AsyncAPI` are different keys.
+</Note>
+
+## Document skeleton
+
+The following YAML shows the bones of a complete AsyncAPI document. Every real-world file follows this same shape.
+
+```yaml
+asyncapi: 3.1.0
+id: 'urn:example:com:smartylighting:streetlights:server'
+info:
+  title: Streetlights Kafka API
+  version: 1.0.0
+  description: Remotely manage city streetlights.
+  license:
+    name: Apache 2.0
+    url: 'https://www.apache.org/licenses/LICENSE-2.0'
+defaultContentType: application/json
+servers:
+  production:
+    host: kafka.in.mycompany.com:9092
+    protocol: kafka
+    protocolVersion: '3.2'
+channels:
+  lightingMeasured:
+    address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    messages:
+      - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+  schemas:
+    lightMeasuredPayload:
+      type: object
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+```
+
+## The Info Object
+
+The `info` field is required and provides metadata about the API. Tools such as documentation generators and code generators rely on it.
+
+```yaml
+info:
+  title: AsyncAPI Sample App
+  version: 1.0.1
+  description: This is a sample app.
+  termsOfService: https://asyncapi.org/terms/
+  contact:
+    name: API Support
+    url: https://www.asyncapi.org/support
+    email: support@asyncapi.org
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+  externalDocs:
+    description: Find more info here
+    url: https://www.asyncapi.org
+  tags:
+    - name: e-commerce
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `title` | yes | Human-readable name of the application |
+| `version` | yes | Version of the **application** API, not the spec |
+| `description` | no | CommonMark-formatted description |
+| `termsOfService` | no | Absolute URL to terms of service |
+| `contact` | no | Contact object with `name`, `url`, `email` |
+| `license` | no | License object with `name` and `url` |
+| `tags` | no | Tags for logical grouping |
+| `externalDocs` | no | External Documentation Object |
+
+## JSON vs YAML format
+
+AsyncAPI documents can be written in either JSON or YAML. Both formats are fully equivalent — YAML is a superset of JSON, so every valid JSON document is also valid YAML.
+
+<Tabs>
+  <Tab title="YAML">
+    ```yaml
+    asyncapi: 3.1.0
+    info:
+      title: Account Service
+      version: 1.0.0
+    ```
+  </Tab>
+  <Tab title="JSON">
+    ```json
+    {
+      "asyncapi": "3.1.0",
+      "info": {
+        "title": "Account Service",
+        "version": "1.0.0"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+To ensure round-trip compatibility between YAML and JSON, use YAML 1.2 and limit keys to scalar strings. Tags MUST be limited to those allowed by the JSON Schema ruleset.
+</Tip>
+
+### File naming
+
+By convention, the file is named `asyncapi.json` or `asyncapi.yaml`. Tooling typically looks for these names by default.
+
+## Reference Objects and splitting documents
+
+A **Reference Object** lets you point to a definition elsewhere in the document or in an external file. Its single field is `$ref`, which holds a JSON Reference string.
+
+```yaml
+# Inline $ref to a local component
+payload:
+  $ref: '#/components/schemas/lightMeasuredPayload'
+
+# $ref to an external file
+payload:
+  $ref: './schemas/light-measured.yaml'
+```
+
+<Steps>
+  <Step title="Define a reusable object in components">
+    Place the shared definition under the appropriate `components` key, for example `components/schemas/lightMeasuredPayload`.
+  </Step>
+  <Step title="Reference it with $ref">
+    Use a JSON Pointer path: `$ref: '#/components/schemas/lightMeasuredPayload'`. The `#` refers to the root of the current document.
+  </Step>
+  <Step title="Reference across files">
+    Use a relative path to another file: `$ref: './schemas/light-measured.yaml'`. The referenced file can itself contain `$ref` pointers.
+  </Step>
+</Steps>
+
+<Note>
+Everything defined inside `components` is a candidate for reuse but has no effect on the API description unless it is explicitly referenced from outside `components`.
+</Note>
+
+## The application ID
+
+The `id` field uniquely identifies the application the document describes. It must conform to URI format (RFC 3986). Using a URN is recommended so the identity survives even if the application's URL changes.
+
+```yaml
+id: 'urn:example:com:smartylighting:streetlights:server'
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Servers and channels" href="/guides/servers-and-channels">
+    Define where your application connects and the addresses it uses.
+  </Card>
+  <Card title="Messages and operations" href="/guides/messages-and-operations">
+    Model the data your application sends and receives.
+  </Card>
+  <Card title="Reusable components" href="/guides/reusable-components">
+    Factor shared definitions into the Components Object.
+  </Card>
+  <Card title="AsyncAPI Object reference" href="/reference/asyncapi-object">
+    Complete field-by-field reference for the root document object.
+  </Card>
+</CardGroup>

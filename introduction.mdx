@@ -1,0 +1,64 @@
+---
+title: "AsyncAPI Specification: async API definition standard"
+description: "AsyncAPI is the open standard for describing message-driven APIs in a machine-readable, protocol-agnostic format—Kafka, MQTT, AMQP, WebSockets, and more."
+---
+
+The AsyncAPI Specification is a project used to describe message-driven APIs in a machine-readable format. It is protocol-agnostic, so you can use it for APIs that work over any protocol—including AMQP, MQTT, WebSockets, Kafka, STOMP, HTTP, Mercure, Google Pub/Sub, Pulsar, and more. An AsyncAPI document defines the servers, channels, operations, and messages that make up an application's API, giving producers and consumers a shared, verifiable contract for their event-driven systems.
+
+<Note>
+  The current stable version is **AsyncAPI 3.1.0**. All documentation and examples on this site target version 3.1.0 unless otherwise noted.
+</Note>
+
+## The problem AsyncAPI solves
+
+REST APIs have OpenAPI (formerly Swagger) as a widely adopted standard for describing endpoints, request/response schemas, and authentication. Event-driven and message-driven APIs had no equivalent—teams were left writing ad-hoc documentation in wikis, README files, or not at all. This made it difficult to validate message schemas, generate code for producers and consumers, or onboard new engineers quickly.
+
+AsyncAPI fills that gap. Just as OpenAPI gives you a single YAML or JSON document that describes a REST API, AsyncAPI gives you a single document that describes your asynchronous API—which servers to connect to, which channels carry which messages, what operations your application performs, and how payloads are structured.
+
+AsyncAPI draws heavily on the OpenAPI Specification and was designed to feel familiar to anyone who has worked with OpenAPI. Part of the AsyncAPI Specification content has been taken from the great work done by the folks at the [OpenAPI Initiative](https://openapis.org). The two specifications intentionally share vocabulary and structural patterns so that teams working across both synchronous and asynchronous APIs face a minimal context-switch.
+
+## Protocol-agnostic by design
+
+A key principle of AsyncAPI is that it makes no assumptions about software topology, architecture, or messaging pattern. A server in an AsyncAPI document may be a message broker (RabbitMQ, Apache Kafka, AWS SNS), a web server exposing a WebSocket API, or any other program capable of sending and receiving data.
+
+This protocol-agnostic design means a single specification format covers use cases as varied as:
+
+- **Kafka** topics for high-throughput event streaming
+- **MQTT** for IoT sensor data and low-bandwidth devices
+- **AMQP** for traditional message queues and RabbitMQ
+- **WebSockets** for real-time browser-to-server communication
+- **STOMP**, **Mercure**, **Anypoint MQ**, **Solace**, **JMS**, **ROS 2**, and others
+
+AsyncAPI provides a mechanism called **bindings** to capture protocol-specific information that goes beyond what the generic specification fields express. For example, a Kafka binding can record the consumer group ID; an MQTT binding can specify the quality-of-service level.
+
+## Document structure at a glance
+
+An AsyncAPI document is a YAML or JSON file—by convention named `asyncapi.yaml` or `asyncapi.json`—with the following top-level fields:
+
+| Field | Required | Description |
+|---|---|---|
+| `asyncapi` | Yes | Specification version (e.g., `3.1.0`) |
+| `info` | Yes | Metadata: title, version, description, license |
+| `servers` | No | Connection details for brokers or servers |
+| `channels` | No | Addressable components for organizing messages |
+| `operations` | No | Send and receive actions the application performs |
+| `components` | No | Reusable objects shared across the document |
+
+The document may reference other files through Reference Objects, but it is typically a single primary document that encapsulates the full API description.
+
+## Explore the documentation
+
+<CardGroup cols={2}>
+  <Card title="Core concepts" icon="lightbulb" href="/concepts">
+    Learn the key building blocks: applications, servers, channels, messages, operations, and bindings.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Write your first AsyncAPI document step by step, using working examples from the spec.
+  </Card>
+  <Card title="Document structure" icon="file-lines" href="/guides/document-structure">
+    Understand how an AsyncAPI document is organized and what each top-level field does.
+  </Card>
+  <Card title="Specification reference" icon="code" href="/reference/asyncapi-object">
+    Browse every object and field in the AsyncAPI 3.1.0 specification with full descriptions.
+  </Card>
+</CardGroup>

@@ -1,0 +1,275 @@
+---
+title: "Define servers and channels in your AsyncAPI documents"
+description: "Describe message brokers with the Server Object and topics or queues with the Channel Object, including server variables and dynamic address expressions."
+---
+
+Servers and channels are the two structural pillars that tell consumers where to connect and what addresses to use. A **server** describes a broker or any computer program that can send or receive messages — a Kafka cluster, an MQTT broker, a WebSocket server. A **channel** describes an addressable path on that server — a topic, routing key, event type, or queue — along with the messages that flow through it. This guide covers both objects and shows real examples from the Streetlights reference implementation.
+
+## The Servers Object
+
+The `servers` field at the root of an AsyncAPI document is a map of **Server Objects**. Each key is an identifier that follows the pattern `^[A-Za-z0-9_\-]+$`.
+
+```yaml
+servers:
+  scram-connections:
+    host: 'test.mykafkacluster.org:18092'
+    protocol: kafka-secure
+    description: Test broker secured with scramSha256
+  mtls-connections:
+    host: 'test.mykafkacluster.org:28092'
+    protocol: kafka-secure
+    description: Test broker secured with X509
+```
+
+### Server Object fields
+
+<AccordionGroup>
+  <Accordion title="host (required)">
+    The server hostname, optionally including the port. Supports Server Variables using `{variable}` syntax. Example: `test.mosquitto.org:{port}`.
+  </Accordion>
+  <Accordion title="protocol (required)">
+    The protocol used for the connection. Examples: `kafka`, `kafka-secure`, `mqtt`, `amqp`, `ws`, `http`.
+  </Accordion>
+  <Accordion title="protocolVersion">
+    The version of the protocol. Examples: `0.9.1` for AMQP, `3.2` for Kafka, `5` for MQTT.
+  </Accordion>
+  <Accordion title="pathname">
+    An optional path appended to the host. Supports Server Variables. Used by protocols such as AMQP to specify a virtual host: `pathname: /production`.
+  </Accordion>
+  <Accordion title="description">
+    A CommonMark-formatted description of the server.
+  </Accordion>
+  <Accordion title="variables">
+    A map of Server Variable Objects used for template substitution in `host` and `pathname`.
+  </Accordion>
+  <Accordion title="security">
+    A list of Security Scheme Objects or references that can be used to authorize a connection.
+  </Accordion>
+  <Accordion title="tags">
+    A list of Tag Objects for logical grouping, such as `env:production` or `visibility:private`.
+  </Accordion>
+  <Accordion title="bindings">
+    A Server Bindings Object containing protocol-specific configuration.
+  </Accordion>
+</AccordionGroup>
+
+### Kafka server example
+
+The following excerpt is taken directly from `streetlights-kafka-asyncapi.yml`. It defines two servers — one secured with SASL/SCRAM and one with mutual TLS — both pointing to the same Kafka cluster on different ports.
+
+```yaml
+servers:
+  scram-connections:
+    host: 'test.mykafkacluster.org:18092'
+    protocol: kafka-secure
+    description: Test broker secured with scramSha256
+    security:
+      - $ref: '#/components/securitySchemes/saslScram'
+    tags:
+      - name: 'env:test-scram'
+        description: >-
+          This environment is meant for running internal tests through
+          scramSha256
+      - name: 'kind:remote'
+        description: This server is a remote server. Not exposed by the application
+      - name: 'visibility:private'
+        description: This resource is private and only available to certain users
+  mtls-connections:
+    host: 'test.mykafkacluster.org:28092'
+    protocol: kafka-secure
+    description: Test broker secured with X509
+    security:
+      - $ref: '#/components/securitySchemes/certs'
+    tags:
+      - name: 'env:test-mtls'
+        description: This environment is meant for running internal tests through mtls
+      - name: 'kind:remote'
+        description: This server is a remote server. Not exposed by the application
+      - name: 'visibility:private'
+        description: This resource is private and only available to certain users
+```
+
+### MQTT server with variables and OAuth2
+
+The following excerpt is from `streetlights-mqtt-asyncapi.yml`. The MQTT broker's port is a variable with two valid values — `1883` for plain connections and `8883` for TLS. The server also declares multiple security schemes, including OAuth2 with all four flows.
+
+```yaml
+servers:
+  production:
+    host: 'test.mosquitto.org:{port}'
+    protocol: mqtt
+    description: Test broker
+    variables:
+      port:
+        description: Secure connection (TLS) is available through port 8883.
+        default: '1883'
+        enum:
+          - '1883'
+          - '8883'
+    security:
+      - $ref: '#/components/securitySchemes/apiKey'
+      - type: oauth2
+        description: Flows to support OAuth 2.0
+        flows:
+          implicit:
+            authorizationUrl: 'https://authserver.example/auth'
+            availableScopes:
+              'streetlights:on': Ability to switch lights on
+              'streetlights:off': Ability to switch lights off
+              'streetlights:dim': Ability to dim the lights
+          clientCredentials:
+            tokenUrl: 'https://authserver.example/token'
+            availableScopes:
+              'streetlights:on': Ability to switch lights on
+              'streetlights:off': Ability to switch lights off
+              'streetlights:dim': Ability to dim the lights
+        scopes:
+          - 'streetlights:on'
+          - 'streetlights:off'
+          - 'streetlights:dim'
+    tags:
+      - name: 'env:production'
+        description: This environment is meant for production use case
+      - name: 'visibility:public'
+        description: This resource is public and available to everyone
+```
+
+## Server Variable Object
+
+Server variables replace placeholders in `host` and `pathname`. They support an enumerated list of allowed values and a default.
+
+| Field | Type | Description |
+|---|---|---|
+| `enum` | `[string]` | Allowed substitution values |
+| `default` | `string` | Value used when no alternate is supplied |
+| `description` | `string` | CommonMark-formatted description |
+| `examples` | `[string]` | Example values |
+
+```yaml
+variables:
+  env:
+    description: Environment to connect to.
+    enum:
+      - production
+      - staging
+    default: production
+```
+
+## The Channels Object
+
+The `channels` field is a map where each key is a channel identifier and each value is a **Channel Object** describing a single addressable communication path.
+
+### Channel Object fields
+
+| Field | Type | Description |
+|---|---|---|
+| `address` | `string \| null` | The topic name, routing key, or path. Supports Channel Address Expressions. |
+| `messages` | Messages Object | Map of Message Objects (or references) that may be sent to or received from this channel. |
+| `title` | `string` | Human-friendly title. |
+| `summary` | `string` | Short summary. |
+| `description` | `string` | CommonMark-formatted description. |
+| `servers` | `[$ref]` | References to the servers where this channel is available. Absent means all servers. |
+| `parameters` | Parameters Object | Declares the parameters used in the channel address. Required when the address contains expressions. |
+| `tags` | Tags Object | Logical grouping tags. |
+| `bindings` | Channel Bindings Object | Protocol-specific channel configuration. |
+
+### Channel examples from Streetlights Kafka
+
+The Streetlights Kafka API defines four channels, each with a dynamic address using the `{streetlightId}` parameter.
+
+```yaml
+channels:
+  lightingMeasured:
+    address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+    description: The topic on which measured values may be produced and consumed.
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightTurnOn:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.on'
+    messages:
+      turnOn:
+        $ref: '#/components/messages/turnOnOff'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightTurnOff:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.turn.off'
+    messages:
+      turnOff:
+        $ref: '#/components/messages/turnOnOff'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+  lightsDim:
+    address: 'smartylighting.streetlights.1.0.action.{streetlightId}.dim'
+    messages:
+      dimLight:
+        $ref: '#/components/messages/dimLight'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+```
+
+The MQTT equivalent uses forward slashes as separators (MQTT topic convention) instead of dots:
+
+```yaml
+channels:
+  lightingMeasured:
+    address: 'smartylighting/streetlights/1/0/event/{streetlightId}/lighting/measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+```
+
+## Channel Address Expressions
+
+Channel addresses may contain expressions enclosed in curly braces. These expressions are replaced at runtime with actual values.
+
+```yaml
+address: 'user/{userId}/signedup'
+parameters:
+  userId:
+    description: Id of the user.
+    location: $message.payload#/user/id
+```
+
+<Note>
+When an address contains expressions, the `parameters` field MUST be present and MUST declare every variable used in the address. The `location` field on a parameter uses a runtime expression to specify where the value comes from in the message.
+</Note>
+
+## Restricting channels to specific servers
+
+By default, a channel is available on every server in the document. To restrict it to a subset, list `$ref` pointers to the relevant servers.
+
+```yaml
+channels:
+  user:
+    address: 'users.{userId}'
+    servers:
+      - $ref: '#/servers/rabbitmqInProd'
+      - $ref: '#/servers/rabbitmqInStaging'
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Messages and operations" href="/guides/messages-and-operations">
+    Model the operations that act on your channels.
+  </Card>
+  <Card title="Security" href="/guides/security">
+    Apply security schemes to servers and operations.
+  </Card>
+  <Card title="Bindings" href="/guides/bindings">
+    Add protocol-specific configuration to servers and channels.
+  </Card>
+  <Card title="Servers Object reference" href="/reference/servers-object">
+    Complete field-by-field reference.
+  </Card>
+</CardGroup>

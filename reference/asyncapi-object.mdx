@@ -1,0 +1,162 @@
+---
+title: "AsyncAPI Object: root document specification guide"
+description: "Reference for the AsyncAPI root object. Covers asyncapi, id, info, servers, defaultContentType, channels, operations, and components fields."
+---
+
+The AsyncAPI Object is the root document object of every AsyncAPI Specification file. It combines resource listing and API declaration together into one document, describing the operations an application performs, the channels it uses, and the servers it connects to. Everything defined at the top level either directly describes the application or provides reusable definitions in `components`.
+
+<Note>
+All field names in the specification are **case sensitive**. The AsyncAPI document SHOULD describe the operations an application performs — not the operations of an intermediary such as a message broker.
+</Note>
+
+## Fields
+
+<ParamField path="asyncapi" type="string" required>
+  Specifies the AsyncAPI Specification version being used. The structure MUST be `major`.`minor`.`patch` — for example, `3.1.0`. Tooling uses this value to interpret the document. Patch versions address documentation errors and are considered compatible with the corresponding `major`.`minor` version.
+</ParamField>
+
+<ParamField path="id" type="string">
+  Identifier of the application the AsyncAPI document is defining. It MUST conform to the URI format per [RFC3986](https://tools.ietf.org/html/rfc3986). It is RECOMMENDED to use a [URN](https://tools.ietf.org/html/rfc8141) to globally and uniquely identify the application during long periods of time, even after it becomes unavailable or ceases to exist.
+
+  ```yaml
+  id: 'urn:example:com:smartylighting:streetlights:server'
+  ```
+</ParamField>
+
+<ParamField path="info" type="Info Object" required>
+  Provides metadata about the API. The metadata can be used by the clients if needed. See the [Info Object reference](/reference/info-object) for full field details.
+</ParamField>
+
+<ParamField path="servers" type="Servers Object">
+  Provides connection details of servers. This is a map of server names to Server Objects. See the [Servers Object reference](/reference/servers-object).
+</ParamField>
+
+<ParamField path="defaultContentType" type="string">
+  Default content type to use when encoding/decoding a message's payload. The value MUST be a specific media type (e.g. `application/json`). This value MUST be used by schema parsers when the `contentType` property is omitted on a message. In case a message can't be encoded/decoded using this value, schema parsers MUST use their default content type.
+</ParamField>
+
+<ParamField path="channels" type="Channels Object">
+  The channels used by this application. Contains all the Channel Object definitions the application MUST use during runtime. See the [Channels Object reference](/reference/channels-object).
+</ParamField>
+
+<ParamField path="operations" type="Operations Object">
+  The operations this application MUST implement. Each entry is an Operation Object keyed by a unique `operationId`. See the [Operations Object reference](/reference/operations-object).
+</ParamField>
+
+<ParamField path="components" type="Components Object">
+  An element to hold various reusable objects for the specification. Everything that is defined inside this object represents a resource that MAY or MAY NOT be used in the rest of the document and MAY or MAY NOT be used by the implemented application. See the [Components Object reference](/reference/components-object).
+</ParamField>
+
+<Note>
+This object MAY be extended with [Specification Extensions](/reference/specification-extensions).
+</Note>
+
+## Minimal example
+
+The smallest valid AsyncAPI document requires only `asyncapi` and `info`:
+
+```yaml
+asyncapi: 3.1.0
+info:
+  title: Hello World API
+  version: 1.0.0
+```
+
+## Complete example
+
+The following example is drawn from the Streetlights Kafka API, a real-world AsyncAPI document describing a smart city lighting system:
+
+```yaml
+asyncapi: 3.1.0
+info:
+  title: Streetlights Kafka API
+  version: 1.0.0
+  description: |
+    The Smartylighting Streetlights API allows you to remotely manage the city lights.
+  license:
+    name: Apache 2.0
+    url: 'https://www.apache.org/licenses/LICENSE-2.0'
+defaultContentType: application/json
+servers:
+  scram-connections:
+    host: 'test.mykafkacluster.org:18092'
+    protocol: kafka-secure
+    description: Test broker secured with scramSha256
+    security:
+      - $ref: '#/components/securitySchemes/saslScram'
+channels:
+  lightingMeasured:
+    address: 'smartylighting.streetlights.1.0.event.{streetlightId}.lighting.measured'
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/lightMeasured'
+    description: The topic on which measured values may be produced and consumed.
+    parameters:
+      streetlightId:
+        $ref: '#/components/parameters/streetlightId'
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightingMeasured'
+    summary: Inform about environmental lighting conditions of a particular streetlight.
+    traits:
+      - $ref: '#/components/operationTraits/kafka'
+    messages:
+      - $ref: '#/channels/lightingMeasured/messages/lightMeasured'
+components:
+  messages:
+    lightMeasured:
+      name: lightMeasured
+      title: Light measured
+      summary: Inform about environmental lighting conditions of a particular streetlight.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/lightMeasuredPayload'
+  schemas:
+    lightMeasuredPayload:
+      type: object
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+          description: Light intensity measured in lumens.
+  parameters:
+    streetlightId:
+      description: The ID of the streetlight.
+  securitySchemes:
+    saslScram:
+      type: scramSha256
+      description: Provide your username and password for SASL/SCRAM authentication
+  operationTraits:
+    kafka:
+      bindings:
+        kafka:
+          clientId:
+            type: string
+            enum:
+              - my-app-id
+```
+
+## Related reference pages
+
+<CardGroup cols={2}>
+  <Card title="Info Object" href="/reference/info-object">
+    API metadata including title, version, contact, and license.
+  </Card>
+  <Card title="Servers Object" href="/reference/servers-object">
+    Connection details for brokers and message servers.
+  </Card>
+  <Card title="Channels Object" href="/reference/channels-object">
+    Channel definitions including addresses, messages, and parameters.
+  </Card>
+  <Card title="Operations Object" href="/reference/operations-object">
+    Send and receive operations the application implements.
+  </Card>
+  <Card title="Components Object" href="/reference/components-object">
+    Reusable definitions for schemas, messages, security, and more.
+  </Card>
+  <Card title="Specification Extensions" href="/reference/specification-extensions">
+    How to extend AsyncAPI objects with custom fields.
+  </Card>
+</CardGroup>
